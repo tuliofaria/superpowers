@@ -301,6 +301,38 @@ require_text "$F" "pushes the branch"
 require_text "$F" "existing sub-issues"
 forbid_text "$F" "must also equal"
 
+# --- sp-issue ---
+F="skills/sp-issue/SKILL.md"
+require_file "$F"
+require_text "$F" "name: sp-issue"
+forbid_text "$F" "disable-model-invocation"
+require_text "$F" "[unattended.md](unattended.md)"
+require_text "$F" "../sp-factory/protocol.md"
+require_text "$F" "../sp-init/project-config.md"
+require_text "$F" "GitHub wins"
+require_text "$F" "first match wins"
+for s in watch decompose revise execute continue new; do require_text "$F" "**$s**"; done
+require_text "$F" "no actionable stage"
+for k in brainstorming writing-plans subagent-driven-development executing-plans finishing-a-development-branch; do
+    require_text "$F" "superpowers:$k"; done
+require_text "$F" "origin/<default-branch>"
+require_text "$F" "Closes #<n>"
+require_text "$F" "limits.maxReviewRounds"
+require_text "$F" "limits.maxPrWatchRounds"
+require_order "$F" "## Proof" "Closes #<n>"
+F="skills/sp-issue/unattended.md"
+require_file "$F"
+require_text "$F" "Never end a turn with a question"
+require_text "$F" "**Assumptions**"
+require_text "$F" "**Needs attention**"
+require_text "$F" "Decompositions always stop"
+require_text "$F" "Two attempts, then \`needs-human\`"
+require_text "$F" "\`finish: pr\`, always"
+require_text "$F" "Cross-provider review: not run — <reason>"
+require_text "$F" "repo has no verify skill (run /sp-factory-onboard)"
+require_text "$F" "models.build"
+require_text "$F" "Answer every thread first"
+
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
     exit 1
