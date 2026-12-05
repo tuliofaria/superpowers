@@ -110,7 +110,8 @@ For each `workers[]` entry whose `env` is not in `placement.never`:
   can be read, even one that failed preflight or has capacity 0: its live
   runs count toward `limits.maxPerRepo` and the fleet cap. A worker whose
   thread list cannot be read has unknown live runs. Report it.
-- Free slots: the worker's `maxParallel` minus its live runs, never below 0.
+- Free slots: 0 for a worker with capacity 0; otherwise the worker's
+  `maxParallel` minus its live runs, never below 0.
 
 A dispatch is allowed only while the fleet's live runs, all workers
 together, are fewer than `limits.maxParallel`. Every dispatch of this run
