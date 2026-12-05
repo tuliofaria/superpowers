@@ -117,7 +117,10 @@ the PR.
 1. Clone the evidence repo lightly:
    `git clone --depth 1 --filter=blob:none --no-checkout <evidence-repo-url>`,
    into a temporary directory outside the PR worktree.
-2. Check out branch `<repo>-<n>`, or create it as an orphan branch.
+2. A `--depth 1` clone fetches only the default branch. In the clone, run
+   `git ls-remote --exit-code origin <repo>-<n>`. If the branch exists, run
+   `git fetch --depth 1 origin <repo>-<n>` and check it out. If it does
+   not, create it as an orphan branch.
 3. Copy the evidence to `<pr-head-short-sha>/<feature>/<file>`. Skip files
    over 10 MB and note each one in Proof.
 4. Commit, then push normally. If the push is rejected, Proof says
@@ -177,8 +180,8 @@ Add the section for each enabled step:
 
 ### Proof (factory runs)
 
-In factory runs with `verify` enabled, put `## Proof` at the top of the PR
-body, above `## Blast radius` and `## Verification`:
+In factory runs whose profile is `app` or `site`, put `## Proof` at the top
+of the PR body, above `## Blast radius` and `## Verification`:
 
 ```markdown
 ## Proof
@@ -206,11 +209,13 @@ By profile:
 |---|---|
 | `app` | The `verify-<app>` journeys the diff touches. |
 | `site` | The changed pages at desktop and mobile widths: "after" only, and "before" only if the repo's verify skill already captures it. |
-| `docs` | No Proof section. |
+| `docs` | No Proof section and no line. |
 
-No proof possible: write `Proof: not run — <reason>`. Reasons include
-"repo has no verify skill (run /sp-factory-onboard)" and an environment
-problem. This is reported, never `needs-human`.
+No proof possible: write `Proof: not run — <reason>` at the top of the PR
+body, in place of the Proof section. Reasons include "verify is off for
+this repo", "repo has no verify skill (run /sp-factory-onboard)" and an
+environment problem. This is reported, never `needs-human`. Only the `docs`
+profile gets no line at all.
 
 ## Interaction with cross-review and pr-watch
 
