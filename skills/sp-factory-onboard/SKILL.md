@@ -18,6 +18,7 @@ Config keys: [../sp-init/project-config.md](../sp-init/project-config.md). Label
 - It never force-pushes. It never merges.
 - It never creates, changes or removes a label without your human partner's approval.
 - It never clones the policy repo.
+- It works in one temporary clone of the target repo. Your human partner's own checkout is never touched. At the end, and on any stop, run `rm -rf "$tmp"`.
 
 ## Step 1: Policy
 
@@ -31,7 +32,7 @@ gh api "repos/<owner>/factory/contents/labels.json?ref=$sha" --jq .content | bas
 
 `<owner>` is the owner of the target repo. If `<owner>/factory` or either file is missing, stop and say which one.
 
-Match the repo name against each `exclude` glob in `factory.json`. If any glob matches, refuse: name the glob, change nothing, stop.
+Match the bare repo name (without the owner) against each `exclude` glob in `factory.json`. For example, `*-ads` matches `id49/foo-ads`. If any glob matches, refuse: name the glob, change nothing, stop.
 
 ## Step 2: Labels
 
@@ -47,9 +48,20 @@ gh label create "<name>" --repo <owner>/<repo> --color "<color>" --description "
 
 `--force` updates a label that already exists. On no, change no label and go on. Say that the factory needs these labels before it can claim issues.
 
+## Clone the target
+
+Steps 3 to 7 all happen in one temporary clone of the target repo, whether it is the current repo or another one.
+
+```bash
+tmp=$(mktemp -d)
+gh repo clone <owner>/<repo> "$tmp"
+```
+
+Run every later command in `$tmp`. Check the ignore rule now, so a stop wastes no work: run `git check-ignore -v .superpowers.json` in `$tmp`. If a rule ignores `.superpowers.json`, warn your human partner, run `rm -rf "$tmp"` and stop. The file must be committed.
+
 ## Step 3: Profile
 
-Suggest a profile from the repo contents:
+Suggest a profile from the clone's contents:
 
 | Repo contents | Suggested profile |
 |---|---|
@@ -65,37 +77,25 @@ If the repo has an Xcode project (`*.xcodeproj` or `*.xcworkspace`), suggest `re
 
 Detect the test command from the `scripts` in `package.json`. Prefer `test`, then `check`, then `ci`. Ask: "Test command?" Default: the detected one, run with the repo's package manager (from its lockfile). With no `package.json`, ask for the command, or accept "none" and say that no test baseline was proven.
 
-Run it in a clean temporary worktree so your own checkout stays untouched:
+Run it in `$tmp`, which is a clean clone: install dependencies, then run the test command.
 
-```bash
-tmp=$(mktemp -d)
-git fetch origin <default-branch>
-git worktree add --detach "$tmp/wt" origin/<default-branch>
-```
-
-In `$tmp/wt`: install dependencies, then run the test command. Whatever the result, remove the worktree afterwards:
-
-```bash
-git worktree remove --force "$tmp/wt"
-```
-
-A red result is reported with the failing output. Ask: "The tests fail on the default branch. Go on anyway?" Default: no. Your human partner decides. A green result is reported in one line.
+A red result is reported with the failing output. Ask: "The tests fail on the default branch. Go on anyway?" Default: no. Your human partner decides. On no, run `rm -rf "$tmp"` and stop. A green result is reported in one line.
 
 ## Step 5: Verify skill
 
 Read `profiles.<profile>.verify` from `factory.json`.
 
-If it is `true`, look for a `verify-*` skill in the repo (`.claude/skills/verify-*`, `skills/verify-*`, `.agents/skills/verify-*`).
+If it is `true`, look for a `verify-*` skill in `$tmp` (`.claude/skills/verify-*`, `skills/verify-*`, `.agents/skills/verify-*`).
 
 - One exists: say which, and go on.
 - None exists: offer `superpowers:create-verification-skill`. Ask: "Create the verify skill now?" Default: yes. On yes, run it. Its files go into the onboarding PR.
-- Declined: do not set `factory: true`. Say why: the profile requires a verify skill, and workers have nothing to verify the app with. Stop after reporting what was done so far (labels).
+- Declined: do not set `factory: true`. Say why: the profile requires a verify skill, and workers have nothing to verify the app with. Run `rm -rf "$tmp"`, and stop after reporting what was done so far (labels).
 
 If `verify` is not `true` for the profile, skip this step.
 
 ## Step 6: Config
 
-Write `.superpowers.json` at the repo root, inside the onboarding branch (Step 7). Keep every other key already there. If the file exists but is not valid JSON, show it and ask "Replace this with config?" On no, stop.
+Write `.superpowers.json` at the root of `$tmp`, on the onboarding branch (Step 7). Create that branch first. Keep every other key already there. If the file exists but is not valid JSON, show it and ask "Replace this with config?" On no, run `rm -rf "$tmp"` and stop.
 
 Set:
 
@@ -105,16 +105,18 @@ Set:
 | `profile` | the confirmed profile |
 | `requires` | the confirmed tags. Omit the key when empty. |
 
-Write pretty-printed JSON with a trailing newline. If a `.gitignore` rule ignores `.superpowers.json` (`git check-ignore -v .superpowers.json`), warn your human partner and stop. The file must be committed.
+Write pretty-printed JSON with a trailing newline.
 
 ## Step 7: PR
 
 Show your human partner the diff and ask: "Open the onboarding PR?" Default: yes.
 
-1. Create the `factory/onboard` branch from `origin/<default-branch>`. If that branch already exists on the remote, stop and ask. Never force-push over it.
+1. In `$tmp`, create the `factory/onboard` branch from `origin/<default-branch>`. If that branch already exists on the remote, stop and ask. Never force-push over it.
 2. Commit `.superpowers.json`, plus the verify skill files if Step 5 created them. Message: `chore: onboard to the AI software factory`.
 3. Push `factory/onboard`. Push nothing else.
 4. Open the PR against the repo's default branch (`gh pr create --base <default-branch> --head factory/onboard`). The body lists the profile, `requires`, the test result and the verify skill.
+
+5. Run `rm -rf "$tmp"`.
 
 The factory sees the repo once your human partner merges the PR. Onboarding never merges.
 
