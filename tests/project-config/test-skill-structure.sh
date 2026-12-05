@@ -353,6 +353,19 @@ for t in "placement.never" "whenNoWorker" "--dry-run" "-label:ai-in-progress -la
          "../sp-worker-check/SKILL.md#preflight" "blocked by #"; do
     require_text "$F" "$t"; done
 
+# --- sp-worker-check ---
+F="skills/sp-worker-check/SKILL.md"
+require_file "$F"
+require_text "$F" "name: sp-worker-check"
+require_text "$F" "disable-model-invocation: true"
+for t in "## Preflight" "## Full check" "## Foreman host" "## Guided link" "## Adapter: T3" "--preflight" \
+         "constraints" "claude auth status" "loggedIn" "codex login status" "gh auth status" "read:org" \
+         "node -v" "pnpm -v" "installed_plugins.json" "xcodebuild -version" "t3_environment_links" \
+         "t3 pair" "request_secret" "t3_environment_link" "<projectRoot>/factory" "Factory status" \
+         "\`--version\` alone does not prove a login" "never on a schedule"; do
+    require_text "$F" "$t"; done
+require_text "skills/sp-factory/SKILL.md" "../sp-worker-check/SKILL.md#preflight"
+
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
     exit 1
