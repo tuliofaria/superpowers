@@ -81,6 +81,12 @@ listed at the end.
 - **T3 tool shapes** used by this design:
   - `delegate_task`: takes `target {environmentId, projectId,
     providerInstanceId, model, options}`, `isolation`, `mode`, `title`.
+    Aimed at the caller's own environment, it runs only in the caller's
+    project (spike S3).
+  - `t3_thread_launch`: takes `environmentId`, `projectId`,
+    `modelSelection`, `workspaceStrategy` (`worktree` with `baseRef` and
+    `startFromOrigin`), `delegatedFrom`, `title` and `message`. It reaches
+    any project on the current environment (spike S3b).
   - `watch_pull_request`: wakes the thread on failed checks, passing
     required checks, new comments or reviews, conflicts, and merge or close.
     After the call the agent ends its turn.
@@ -139,6 +145,10 @@ listed at the end.
     the decomposition, even under `gates: auto`. Order is enforced with
     "blocked by" dependencies, and a child starts only after its blockers
     are closed.
+14. **Dispatch uses `t3_thread_launch`** for every worker, local or remote,
+    decided after spike S3. `delegate_task` cannot reach another project on
+    the foreman's own host. If a remote launch fails (spike S4b), the
+    fallback for remote workers is `delegate_task`.
 
 ## Hard rules
 
@@ -370,20 +380,28 @@ environment is not the worker marked "foreman": true, stop — unless
    - **Resume or revision:** remove `awaiting-plan-approval`, swap
      `ai-worker:` if the worker changed, and post a `claim` comment.
    - **`--dry-run`:** stop here and record what would have happened.
-8. **Dispatch.** `delegate_task`:
-   - `target`: `{environmentId, projectId, providerInstanceId:
-     models.spec.provider, model: models.spec.model, options: {effort}}`;
-   - `isolation: "worktree"`, `mode: "async"`;
+8. **Dispatch.** `t3_thread_launch`:
+   - `environmentId` (always explicit), `projectId`;
+   - `modelSelection: {instanceId: models.spec.provider, model:
+     models.spec.model, options: {effort}}`;
+   - `workspaceStrategy: {type: "worktree", baseRef:
+     "origin/<default-branch>", startFromOrigin: true}`;
+   - `delegatedFrom`: this foreman thread;
    - `title: "factory: <owner>/<repo>#<n>"`;
-   - `task`: names `superpowers:sp-issue` and gives the issue URL, the
-     policy `<owner>/factory@<sha>`, and the stage hint (`new`, `revise` or
-     `resume`). The wording depends on spike S1. No secrets go in `task`.
+   - `message: "/superpowers:sp-issue <issue-url> policy=<owner>/factory@<sha> stage=<new|revise|resume>"`.
+     No secrets go in the message.
+
+   For a remote worker, if the launch is refused, fall back to
+   `delegate_task` with `target {environmentId, projectId,
+   providerInstanceId, model, options}`, `isolation: "worktree"`, and the
+   same text as `task`.
 
    If the dispatch fails after the claim, undo the claim: remove the labels
    just added, and post a `needs-human` comment only if the undo itself
    fails.
-9. **Children.** The foreman does not wait. When a child task finishes and
-   wakes this thread, append its final line to the report. Nothing else.
+9. **No waiting.** The foreman does not track workers after the launch. A
+   worker's outcome is on GitHub (labels and marked comments) and in its
+   thread's final line. The next run's report covers it.
 10. **Report.**
     - **In the thread:** dispatched, resumed, revised, waiting (and why),
       skipped (excluded, not opted in, no profile, blocked), and the fleet
@@ -568,8 +586,8 @@ as the fallback for every other harness.
    and the watchdog for a reviewer or CI that never answers. For these, the
    adapter schedules one `schedule_task` with `schedule: {type: "once",
    runAt}` and `bindToCurrentThread: true`, which wakes this thread at that
-   time. This is a single timer, not polling. Its feasibility is spike S2.
-   The fallback is the foreman's "stuck watch" report.
+   time. This is a single timer, not polling (confirmed by spike S2). The
+   foreman's "stuck watch" report remains the safety net.
 5. **On every stop:** call `unwatch_pull_request` before handing back.
 
 ### Answer everything before a non-clean stop (all harnesses)
@@ -738,12 +756,16 @@ Scheduling is documented, not performed by this PR. Both tasks run on
 
 ## Spikes (first plan tasks, before the prose that depends on them)
 
-| # | Question | Where | Fallback |
-|---|---|---|---|
-| S1 | Does T3 expand `/superpowers:<skill>` in `delegate_task` and `schedule_task` text? | local dispatch to `tuliofaria-pc-ubuntu` | Task text names the skill (`sp-issue`, model-invocable). For the `disable-model-invocation` skills: "read `<plugin>/skills/<name>/SKILL.md` and follow it". |
-| S2 | Does a `schedule_task` `once` with `bindToCurrentThread: true`, created in a delegated child thread, wake that thread? | local | The foreman's "stuck watch" report |
-| S3 | Does `delegate_task` accept `target.environmentId` equal to the current environment? | local | Stop and consult Tulio before changing "always explicit" |
-| S4 | Does `orchestrator_capabilities(environmentId)` for a remote worker return that worker's `constraints`? | needs `id49-auto`'s links | Preflight through a read-only task |
+Results in `2026-12-05-ai-software-factory-spikes.md`.
+
+| # | Question | Result |
+|---|---|---|
+| S1 | Does T3 expand `/superpowers:<skill>` in a launched thread's message and in a scheduled prompt? | PASS for both, `disable-model-invocation` skills included |
+| S2 | Does a `once` `schedule_task` with `bindToCurrentThread: true` wake the thread that created it? | PASS |
+| S3 | Does `delegate_task` reach another project on the current environment? | FAIL: local tasks run only in the caller's project |
+| S3b | Does `t3_thread_launch` reach another project on the current environment, in a new worktree? | PASS; adopted for all dispatch (decision 14) |
+| S4 | Does `orchestrator_capabilities(environmentId)` for a remote worker return that worker's `constraints`? | Deferred; needs `id49-auto`'s links. Fallback: preflight through a read-only task. |
+| S4b | Does `t3_thread_launch` work against a remote worker? | Deferred; checked on the first `sp-worker-check` on `id49-auto`. Fallback: `delegate_task` for remote workers. |
 
 ## Testing
 
@@ -754,8 +776,8 @@ existing style:
   `disable-model-invocation: true` is present in `sp-factory`,
   `sp-worker-check` and `sp-factory-onboard`, and absent in `sp-issue`.
 - **`sp-factory`:** the HARD-GATE text, `placement.never`, `whenNoWorker`,
-  `canonicalKey`, `isolation: "worktree"`, `-label:needs-human`, and
-  `--dry-run`.
+  `canonicalKey`, `t3_thread_launch`, `workspaceStrategy`, `delegatedFrom`,
+  `-label:needs-human`, and `--dry-run`.
 - **`protocol.md`:** all five labels, every marker, all five final-line
   formats, `sub_issues`, and `blocked_by`.
 - **`unattended.md`:** "Never end a turn with a question", and the

@@ -280,7 +280,7 @@ require_text "$F" "<HARD-GATE>"
 require_text "$F" "</HARD-GATE>"
 require_order "$F" "<HARD-GATE>" "## Steps"
 for t in "placement.never" "whenNoWorker" "--dry-run" "-label:ai-in-progress -label:needs-human" "--limit 1000" \
-         "canonicalKey" "isolation: \"worktree\"" "titleContains: \"factory: \"" "t3_project_clone" "t3_project_create" \
+         "canonicalKey" "t3_thread_launch" "workspaceStrategy" "delegatedFrom" "titleContains: \"factory: \"" "t3_project_clone" "t3_project_create" \
          "maxPerRepo" "Factory status" "Stale claims" "Stuck watches" "undo the claim" "dispatched at most once per run" \
          "superpowers:sp-issue" "## Adapter: T3" "no dispatch adapter for this harness" "protocol.md" \
          "../sp-worker-check/SKILL.md#preflight" "blocked by #"; do
@@ -294,8 +294,8 @@ for t in "placement.never" "whenNoWorker" "--dry-run" "-label:ai-in-progress -la
   - `## Steps` 1–10 in harness-neutral words: "dispatch to the worker's environment", "list live factory runs on a worker";
   - the queue rule: an issue is "dispatched at most once per run", and resume wins over revision;
   - the report contents, with `Stale claims` and `Stuck watches` subsections;
-  - `## Adapter: T3`, mapping each neutral step to its tool and exact arguments (`t3_environment_read`, `t3_environment_links`, `orchestrator_capabilities`, `t3_thread_list`, `t3_project_list` / `t3_project_clone` / `t3_project_create`, `delegate_task`);
-  - the dispatch `task` text, per the spikes file;
+  - `## Adapter: T3`, mapping each neutral step to its tool and exact arguments (`t3_environment_read`, `t3_environment_links`, `orchestrator_capabilities`, `t3_thread_list`, `t3_project_list` / `t3_project_clone` / `t3_project_create`, `t3_thread_launch`, and the remote `delegate_task` fallback);
+  - the dispatch message `/superpowers:sp-issue <issue-url> policy=<owner>/factory@<sha> stage=<new|revise|resume>`;
   - the sentence for other harnesses: "no dispatch adapter for this harness".
 - [ ] **Step 4: Run.** Expected: `STATUS: PASSED`.
 - [ ] **Step 5: Commit.** `git add skills/sp-factory/SKILL.md tests/project-config/test-skill-structure.sh`, then `git commit -m "feat(factory): sp-factory foreman"`.
