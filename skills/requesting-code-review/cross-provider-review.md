@@ -52,6 +52,11 @@ round's findings. `claude -p` needs network access and writes under
 `~/.claude`; the default Codex sandbox blocks both. Request escalated
 permissions for this one command.
 
+**Review model.** When the resolved config has `models.review`, the Codex
+command adds `-c model="<model>" -c model_reasoning_effort="<effort>"`
+and the Claude command adds `--model <model> --effort <effort>`. Without
+it, behavior is unchanged.
+
 ## The loop (at most 2 rounds)
 
 1. **Round 1.** Run a round. Apply `superpowers:receiving-code-review` to

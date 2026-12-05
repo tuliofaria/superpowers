@@ -25,6 +25,8 @@ config") and show each key with its value and the file it came from
 7. `watchPr` — after opening a PR, keep watching it (CI, CodeRabbit, review threads) until it is ready to merge?
 8. Destination — project committed (`.superpowers.json`), project local (`.superpowers/config.local.json`, written to `<main>/.superpowers/config.local.json` in a linked worktree), or global (`~/.config/superpowers/config.json`)?
 
+The factory keys (`factory`, `profile`, `requires`) are written by `/sp-factory-onboard`, not here.
+
 Offer the current effective value as the default answer for each.
 
 ## Step 3: Check the tools

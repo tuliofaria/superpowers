@@ -256,6 +256,20 @@ require_text "$F" "The tests pass, so verification is redundant"
 require_text "$F" "This risk is probably fine"
 require_text "$F" "I'll simplify the journey so it passes"
 
+# --- factory config ---
+F="skills/sp-init/project-config.md"
+for k in factory profile requires gates models limits; do require_text "$F" "| \`$k\` |"; done
+require_text "$F" "## Factory runs"
+require_text "$F" "project > profile > org > global > default"
+require_text "$F" "The local layer is ignored in factory runs."
+require_text "$F" "merged per role"
+require_text "$F" "pinned by the dispatch"
+require_text "skills/sp-init/SKILL.md" "/sp-factory-onboard"
+F="skills/requesting-code-review/cross-provider-review.md"
+require_text "$F" "models.review"
+require_text "$F" "-c model_reasoning_effort="
+require_text "$F" "--effort"
+
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
     exit 1
