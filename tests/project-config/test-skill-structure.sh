@@ -401,6 +401,11 @@ for t in "## Adapter: T3" "watch_pull_request" "until: \"checks\"" "end the turn
     require_text "$F" "$t"; done
 require_order "$F" "## Answer everything before stopping" "## Report"
 
+# --- factory README ---
+for t in "### AI software factory" "/sp-factory" "sp-issue" "/sp-worker-check" "/sp-factory-onboard" \
+         "\`ai-ready\`" "\`plan-approved\`" "placement.never" "every 30 minutes" "every 6 hours" "never merges"; do
+    require_text "README.md" "$t"; done
+
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
     exit 1

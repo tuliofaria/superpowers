@@ -351,6 +351,36 @@ Files, highest precedence first: `.superpowers/config.local.json`
 official plugin's SessionStart hook injects the full bootstrap regardless
 of this config, so manual mode has no effect while both are enabled.
 
+### AI software factory
+
+A foreman reads an org-wide backlog of GitHub issues and hands each one to a worker, which runs it to a PR. Four skills:
+
+| Skill | Role |
+|---|---|
+| `/sp-factory <owner>/factory` | Foreman. One pass: finds `ai-ready` issues, claims one, dispatches it to a free worker environment, ends. Never runs an issue itself. |
+| `sp-issue` | Worker. Runs one issue to a PR, or to a plan gate. Dispatched by the foreman. |
+| `/sp-worker-check` | Fleet readiness: checks that each worker is set up, and links one by hand. Read-only. |
+| `/sp-factory-onboard` | Prepares one repo for the factory: labels, config, verify skill, a PR from `factory/onboard`. |
+
+Three layers: the methodology (these skills), the org policy (`factory.json` and `labels.json` in `<owner>/factory`, for example `id49/factory`), and the project contract (each repo's `.superpowers.json`). In factory runs the precedence is project > profile > org > global > default. The local layer is ignored.
+
+Hard rules:
+
+- Never on a machine listed in `placement.never`. Every dispatch carries an explicit worker `environmentId`. With no free worker, the issue waits.
+- The factory never merges, never force-pushes and never resolves others' review threads.
+- `needs-human` and stop on product ambiguity, two failed attempts, secrets, and migrations under `gates: auto`.
+
+Labels: `ai-ready` (your human partner approves the scope), `ai-in-progress` (the factory owns it), `awaiting-plan-approval`, `plan-approved`, `needs-human`, and `ai-worker:<label>`, created on demand. With `gates: async` the worker posts the plan as an issue comment and waits for your human partner to add `plan-approved`. With `gates: auto` there is no plan gate. Decompositions into child issues always wait for a human.
+
+Onboard a repo: run `/sp-factory-onboard` in it. It checks the repo against the policy's `exclude` globs, offers the labels, writes the factory keys, and opens the PR. Merge it, and the next foreman pass sees the repo.
+
+Scheduling is not set up for you. Create two tasks on the worker `id49-auto`, in the `factory` home project, with `freshSession: true`:
+
+| Task | Interval |
+|---|---|
+| `sp-factory id49/factory` | every 30 minutes |
+| `sp-worker-check` (full) | every 6 hours |
+
 ## The Basic Workflow
 
 1. **brainstorming** - Activates before writing code. Refines rough ideas through questions, explores alternatives, presents design in sections for validation. Saves design document.
