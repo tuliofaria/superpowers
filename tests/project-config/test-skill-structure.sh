@@ -274,6 +274,28 @@ require_text "$F" "models.review"
 require_text "$F" "-c model_reasoning_effort="
 require_text "$F" "--effort"
 
+# --- factory protocol ---
+F="skills/sp-factory/protocol.md"
+require_file "$F"
+for l in ai-ready ai-in-progress awaiting-plan-approval plan-approved needs-human "ai-worker:<label>"; do require_text "$F" "\`$l\`"; done
+for m in "<!-- sp-factory:claim worker=<label> policy=<sha> -->" "<!-- sp-factory:plan sha=<branch-head-sha> -->" \
+         "<!-- sp-factory:decomposition -->" "<!-- sp-factory:children -->" \
+         "<!-- sp-factory:pr-ready pr=<url> head=<sha> -->" "<!-- sp-factory:needs-human -->" "<!-- sp-factory:status -->"; do
+    require_text "$F" "$m"; done
+for s in "## Labels" "## Branches" "## Markers" "## Approval validity" "## Human feedback" "## Decomposition" "## Final lines" "## Hand back"; do
+    require_text "$F" "$s"; done
+for f in "PR <url>, head <sha>, checks <state>" "Plan posted <comment-url>, branch <branch>@<sha>, awaiting approval" \
+         "Decomposition posted <comment-url>, awaiting approval" "Children created: <urls>" "Needs human: <issue-url> — <reason>"; do
+    require_text "$F" "$f"; done
+require_text "$F" "factory/<n>-<slug>"
+require_text "$F" "comes after the latest"
+require_text "$F" "issues/{n}/events"
+require_text "$F" "sub_issues"
+require_text "$F" "dependencies/blocked_by"
+require_text "$F" "without \`ai-ready\`"
+require_text "$F" "does not start with \`<!-- sp-factory\`"
+require_text "$F" "remove \`needs-human\` and \`ai-in-progress\`"
+
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
     exit 1
