@@ -42,19 +42,26 @@ Every comment the factory writes starts with a marker, so the factory can tell i
 
 ## Approval validity
 
-`plan-approved` is valid when its `labeled` event (from `GET /repos/{o}/{r}/issues/{n}/events`) comes after the latest `plan` or `decomposition` comment.
+`plan-approved` is valid when the latest `labeled` event for it (from `GET /repos/{o}/{r}/issues/{n}/events`) comes after the latest `plan` or `decomposition` comment. For a plan, two more conditions apply:
 
-For a plan, the branch head must also equal that comment's `sha`. If the branch moved after the approved SHA, set `needs-human` with the reason "the approval does not match the current plan".
+- the comment's `sha` is an ancestor of the branch head;
+- the spec and plan files are unchanged between that `sha` and the head (`git diff --quiet <sha> <head> -- docs/superpowers/specs docs/superpowers/plans`).
+
+Execution commits on top of an approved plan keep the approval. If the spec or plan changed after the approved SHA, the worker sets `needs-human` with the reason "the approval does not match the current plan".
+
+**Work is never left only on a worker.** Before any `needs-human` stop after the work branch exists, the worker commits what it has and pushes the branch with a normal push. A hand-back can then continue on any worker.
 
 ## Human feedback
 
 Feedback is any comment created after the latest `plan` or `decomposition` comment that does not start with `<!-- sp-factory`.
 
+Feedback after the latest `plan` or `decomposition` comment makes the next run a revision, whether or not the issue carries `awaiting-plan-approval`. A hand-back in the middle of a gate is a revision too.
+
 ## Decomposition
 
 After a valid approval of a `decomposition` comment, the worker:
 
-1. Creates each child in its repo, in order. Each child gets:
+1. Lists the parent's existing sub-issues first. A child whose title is already among the existing sub-issues is not created again, so an interrupted decomposition can be re-run. Then it creates each missing child in its repo, in order. Each child gets:
    - a body with the scope from the decomposition and a link to the parent;
    - the `ai-ready` label. Scope approval is inherited from the parent's approval.
 

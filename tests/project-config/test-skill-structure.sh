@@ -295,6 +295,11 @@ require_text "$F" "dependencies/blocked_by"
 require_text "$F" "without \`ai-ready\`"
 require_text "$F" "does not start with \`<!-- sp-factory\`"
 require_text "$F" "remove \`needs-human\` and \`ai-in-progress\`"
+require_text "$F" "is an ancestor of the branch head"
+require_text "$F" "git diff --quiet <sha> <head> -- docs/superpowers/specs docs/superpowers/plans"
+require_text "$F" "pushes the branch"
+require_text "$F" "existing sub-issues"
+forbid_text "$F" "must also equal"
 
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
