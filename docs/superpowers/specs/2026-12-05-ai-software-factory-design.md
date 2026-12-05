@@ -257,11 +257,22 @@ human's own, so the author cannot be used for this.
 
 ### Approval validity
 
-`plan-approved` is valid when the `labeled` event for it (from
+`plan-approved` is valid when the latest `labeled` event for it (from
 `GET /repos/{o}/{r}/issues/{n}/events`) comes after the latest `plan` or
-`decomposition` comment. For a plan, the branch head must also equal the
-comment's `sha`. If the branch moved after the approved SHA, the worker
-sets `needs-human` ("the approval does not match the current plan").
+`decomposition` comment. For a plan, two more conditions apply:
+
+- the comment's `sha` is an ancestor of the branch head;
+- the spec and plan files are unchanged between that `sha` and the head
+  (`git diff --quiet <sha> <head> -- docs/superpowers/specs docs/superpowers/plans`).
+
+Execution commits on top of an approved plan keep the approval. If the
+spec or plan changed after the approved SHA, the worker sets `needs-human`
+("the approval does not match the current plan").
+
+**Work is never left only on a worker.** Before any `needs-human` stop
+after the work branch exists, the worker commits what it has and pushes
+the branch with a normal push. A hand-back can then continue on any
+worker.
 
 ### Human feedback
 
@@ -272,7 +283,10 @@ comment that does not start with `<!-- sp-factory`.
 
 After a valid approval of a decomposition comment, the worker:
 
-1. Creates each child in its repo, in order. Each child gets:
+1. Lists the parent's existing sub-issues first. A child whose title is
+   already among them is not created again, so an interrupted
+   decomposition can be re-run. Then it creates each missing child in its
+   repo, in order. Each child gets:
    - a body with the scope from the decomposition and a link to the parent;
    - the `ai-ready` label (scope approval is inherited from the parent's
      approval).
@@ -447,8 +461,8 @@ wins**.
 |---|---|
 | An open PR from `factory/<n>-*` | **watch** (run pr-watch only) |
 | A valid approval on a `decomposition` comment and no `children` comment | **decompose** |
-| `awaiting-plan-approval` and human feedback after the latest `plan` or `decomposition` comment | **revise** |
-| `plan-approved` on a `plan` comment, but the branch moved past the approved SHA | `needs-human`: "the approval does not match the current plan" |
+| Human feedback after the latest `plan` or `decomposition` comment, and no valid approval | **revise** (with or without `awaiting-plan-approval`; a hand-back mid-gate lands here) |
+| `plan-approved` after the latest `plan` comment, but the spec or plan changed after the approved SHA | `needs-human`: "the approval does not match the current plan" |
 | A valid approval on a `plan` comment | **execute** |
 | A `factory/<n>-*` branch exists with no `plan` comment (crash, or handed back from `needs-human`) | **continue**: read the whole issue thread, the human's answers included, and redo from the spec on that branch |
 | No `factory/<n>-*` branch and no `decomposition` comment | **new** |
