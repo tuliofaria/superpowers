@@ -391,6 +391,16 @@ else
     fail "$F must mention raw.githubusercontent.com exactly once (the never line)"
 fi
 
+# --- pr-watch factory ---
+F="skills/finishing-a-development-branch/pr-watch.md"
+for t in "## Adapter: T3" "watch_pull_request" "until: \"checks\"" "end the turn" "Do not call it again on a wake" \
+         "unwatch_pull_request" "Budget state comes from GitHub" "## Answer everything before stopping" \
+         "left for human review" "Replies never use a round" "noted, out of scope for this PR" \
+         "## In a factory run" "pr-ready" "stale since" "limits.maxPrWatchRounds" "../sp-factory/protocol.md" \
+         "bindToCurrentThread" "type: \"once\""; do
+    require_text "$F" "$t"; done
+require_order "$F" "## Answer everything before stopping" "## Report"
+
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
     exit 1
