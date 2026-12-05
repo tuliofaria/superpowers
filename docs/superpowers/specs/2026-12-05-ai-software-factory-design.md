@@ -862,3 +862,28 @@ existing style:
 - Stacked PRs. Decomposed children wait for their blockers to merge.
 - Responding to PR comments after the watch has stopped.
 - Any change to `obra/superpowers`.
+
+## Amendments from execution (final review)
+
+These refine the components above. Where they differ, the amendment wins.
+
+- **Answers.** Human comments created after the latest `needs-human`
+  comment are its answers. They bind every stage. The foreman's `claim`
+  comment always comes later, so "after the latest factory comment" never
+  matched.
+- **Feedback.** With no `plan` or `decomposition` comment there is no
+  feedback, so a hand-back under `gates: auto` never lands in revise.
+- **Approval reset.** Posting a plan, a revised plan or a decomposition
+  removes `plan-approved`, so a human can approve again. Approval also
+  requires the label to be on the issue now.
+- **Fleet marker.** `sp-worker-check` posts on the "Factory status" issue
+  with `<!-- sp-factory:fleet -->`. The foreman compares only its own
+  `status` comments.
+- **`watchPr: false`.** The worker posts `pr-ready` right after the PR
+  opens.
+- **Worker placement check.** `sp-issue` checks its own environment
+  against the pinned policy's `placement.never` before any write, and ends
+  without writing if it is listed.
+- **Claim** removes any stale `ai-worker:*` label. A policy without
+  `limits` or `models.spec`, or without exactly one `foreman: true`
+  worker, stops the foreman.
