@@ -259,6 +259,10 @@ require_text "$F" "I'll simplify the journey so it passes"
 # --- factory config ---
 F="skills/sp-init/project-config.md"
 for k in factory profile requires gates models limits; do require_text "$F" "| \`$k\` |"; done
+require_text "$F" "| Key | Values | Default | Layers read | Effect |"
+require_text "$F" "|---|---|---|---|---|"
+require_text "$F" "| \`factory\` | \`true\` \\| \`false\` | \`false\` | project only | The repo takes part in the factory. |"
+require_text "$F" "| \`mode\` | \`\"auto\"\` \\| \`\"manual\"\` | \`\"auto\"\` | all | "
 require_text "$F" "## Factory runs"
 require_text "$F" "project > profile > org > global > default"
 require_text "$F" "The local layer is ignored in factory runs."
