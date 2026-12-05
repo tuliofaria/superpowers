@@ -422,7 +422,8 @@ environment is not the worker marked "foreman": true, stop — unless
       table.
     - **Stale claims:** open issues with `ai-in-progress`, without
       `awaiting-plan-approval` or `needs-human`, with no open PR from
-      `factory/<n>-*` and no live thread.
+      `factory/<n>-*`, no `children` comment (a decomposed parent), and no
+      live thread.
     - **Stuck watches:** an open factory PR whose last factory activity is
       more than 2 hours old while the issue has neither `pr-ready` nor
       `needs-human`.
@@ -464,7 +465,7 @@ wins**.
 | Human feedback after the latest `plan` or `decomposition` comment, and no valid approval | **revise** (with or without `awaiting-plan-approval`; a hand-back mid-gate lands here) |
 | `plan-approved` after the latest `plan` comment, but the spec or plan changed after the approved SHA | `needs-human`: "the approval does not match the current plan" |
 | A valid approval on a `plan` comment | **execute** |
-| A `factory/<n>-*` branch exists with no `plan` comment (crash, or handed back from `needs-human`) | **continue**: read the whole issue thread, the human's answers included, and redo from the spec on that branch |
+| A `factory/<n>-*` branch exists with no `plan` and no `decomposition` comment (crash, or handed back from `needs-human`) | **continue**: read the whole issue thread, the human's answers included, and redo from the spec on that branch |
 | No `factory/<n>-*` branch and no `decomposition` comment | **new** |
 | Anything else (e.g. a gate still open with no feedback) | Nothing to do. End with `Needs human: <issue-url> — no actionable stage` |
 
@@ -489,7 +490,8 @@ plan (or the decomposition), commit and push, post a new `plan` (or
 `decomposition`) comment, add `awaiting-plan-approval`, and end.
 
 **execute:**
-1. Check out the branch at the approved SHA.
+1. Check out the branch head. The approval covers it (protocol.md,
+   "Approval validity").
 2. Execute with the profile's `execution`: `subagent` →
    subagent-driven-development, with implementer subagents on
    `models.build`; `native` → executing-plans.
