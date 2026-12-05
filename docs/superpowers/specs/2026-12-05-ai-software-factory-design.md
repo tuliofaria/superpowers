@@ -455,6 +455,9 @@ wins**.
 2. Load `unattended.md` and the protocol.
 3. Resolve the effective config (Component 4).
 4. Fetch `origin`.
+5. Read the issue: body, labels, and every comment. Human comments after
+   the latest factory comment are answers to the last `needs-human` and
+   bind this run, in every stage.
 
 **Stage detection.** Evaluate the rows top to bottom; the first match wins.
 
@@ -463,11 +466,18 @@ wins**.
 | An open PR from `factory/<n>-*` | **watch** (run pr-watch only) |
 | A valid approval on a `decomposition` comment and no `children` comment | **decompose** |
 | Human feedback after the latest `plan` or `decomposition` comment, and no valid approval | **revise** (with or without `awaiting-plan-approval`; a hand-back mid-gate lands here) |
-| `plan-approved` after the latest `plan` comment, but the spec or plan changed after the approved SHA | `needs-human`: "the approval does not match the current plan" |
+| `plan-approved` after the latest `plan` comment, but the approved SHA is no longer an ancestor of the branch head, or the spec or plan changed after it | `needs-human`: "the approval does not match the current plan" |
 | A valid approval on a `plan` comment | **execute** |
 | A `factory/<n>-*` branch exists with no `plan` and no `decomposition` comment (crash, or handed back from `needs-human`) | **continue**: read the whole issue thread, the human's answers included, and redo from the spec on that branch |
 | No `factory/<n>-*` branch and no `decomposition` comment | **new** |
 | Anything else (e.g. a gate still open with no feedback) | Nothing to do. End with `Needs human: <issue-url> — no actionable stage` |
+
+**continue, first:** if the branch already holds a committed spec and
+plan for this issue, do not redo them. Under `gates: async`, post the
+`plan` comment for the branch head and stop at the gate. Under
+`gates: auto`, go to **execute**, which resumes from the first plan task
+the branch's commits do not cover. Otherwise continue as **new** on the
+existing branch.
 
 **new / continue:**
 1. Check out `factory/<n>-<slug>` from `origin/<default>` (new), or the
@@ -500,8 +510,10 @@ plan (or the decomposition), commit and push, post a new `plan` (or
    `limits.maxReviewRounds`). The PR body has, in order: `## Proof`,
    `Closes #<n>`, the summary, Assumptions, Needs attention, then the
    existing pre-PR and cross-review sections.
-4. pr-watch (Component 5), with rounds capped by
-   `limits.maxPrWatchRounds`.
+4. pr-watch (Component 5) runs inside finishing when the resolved
+   `watchPr` is `true`, once, with rounds capped by
+   `limits.maxPrWatchRounds`. With `watchPr: false` the run ends after the
+   PR opens.
 
 **decompose:** follow protocol.md, "Decomposition".
 
@@ -525,12 +537,15 @@ comment.**
 | Brainstorming: clarifying questions | The issue is the brief. A gap with a reasonable default becomes a written assumption. Product-changing ambiguity → `needs-human` with the question. |
 | Brainstorming: design and spec approval | Granted by `ai-ready`. Write the spec and go on. |
 | Writing-plans: plan approval | `gates: async` → post and stop. `gates: auto` → go on. Decompositions always stop. |
-| Writing-plans: execution method | The profile's `execution`. |
+| Writing-plans: execution method | The resolved `execution`; `ask` resolves to `subagent` when a subagent tool exists, else `native`. |
+| Brainstorming: visual companion offer | Never offered. |
 | SDD: implementer BLOCKED / NEEDS_CONTEXT | Two attempts, then `needs-human`. |
 | Finishing: base branch | The repo's default branch. |
 | Finishing: menu | `finish: pr`, always (a resolved `finish: ask` is overridden in factory runs). |
 | Pre-PR checks: no `verify-<app>` | Skip. Proof reads "not run — repo has no verify skill (run /sp-factory-onboard)". The repo is flagged in the report. |
 | Pre-PR checks: environment problem | Skip that feature and record it as not run, with the reason. |
+| Pre-PR checks: more than one `verify-*` skill | Run each one whose features the diff reaches. |
+| Pre-PR checks: drift persists after one harness fix | Skip that feature and record it as not run, with the reason. |
 | Cross-review failed (CLI, login, timeout) | Open the PR with "Cross-provider review: not run — <reason>", and report it as a worker problem. |
 | pr-watch: red suite it cannot fix, push rejected | Answer every thread first, then `needs-human` with the Open list. |
 
