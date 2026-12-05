@@ -16,12 +16,15 @@ answers it instead of your human partner.
 | Brainstorming: clarifying questions | The issue is the brief. A gap with a reasonable default becomes a written assumption. Product-changing ambiguity → `needs-human` with the question. |
 | Brainstorming: design and spec approval | Granted by `ai-ready`. Write the spec and go on. |
 | Writing-plans: plan approval | `gates: async` → post and stop. `gates: auto` → go on. Decompositions always stop. |
-| Writing-plans: execution method | The profile's `execution`. |
+| Writing-plans: execution method | The resolved `execution`; `ask` resolves to `subagent` when a subagent tool exists, else `native`. |
+| Brainstorming: visual companion offer | Never offered. |
 | SDD: implementer BLOCKED / NEEDS_CONTEXT | Two attempts, then `needs-human`. |
 | Finishing: base branch | The repo's default branch. |
 | Finishing: menu | `finish: pr`, always (a resolved `finish: ask` is overridden in factory runs). |
 | Pre-PR checks: no `verify-<app>` | Skip. Proof reads "not run — repo has no verify skill (run /sp-factory-onboard)". The repo is flagged in the report. |
 | Pre-PR checks: environment problem | Skip that feature and record it as not run, with the reason. |
+| Pre-PR checks: more than one `verify-*` skill | Run each one whose features the diff reaches. |
+| Pre-PR checks: drift persists after one harness fix | Skip that feature and record it as not run, with the reason. |
 | Cross-review failed (CLI, login, timeout) | Open the PR with "Cross-provider review: not run — <reason>", and report it as a worker problem. |
 | pr-watch: red suite it cannot fix, push rejected | Answer every thread first, then `needs-human` with the Open list. |
 

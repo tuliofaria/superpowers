@@ -45,14 +45,21 @@ detected stage.
    The profile layer is the policy's `profiles[<profile>]`, where
    `<profile>` comes from the repo's `.superpowers.json`.
 5. `git fetch origin`.
+6. Read the issue: body, labels, and every comment
+   (`gh issue view <n> --repo <owner>/<repo> --json body,labels` and
+   `gh api --paginate repos/<owner>/<repo>/issues/<n>/comments`). Human
+   comments after the latest factory comment (one that starts with
+   `<!-- sp-factory`) are answers to the last `needs-human`. They bind this
+   run, in every stage, **execute** and **watch** included.
 
 ## Read the state
 
-- **Open PR:** `gh pr list --repo <owner>/<repo> --state open --json url,headRefName,headRefOid`.
-  Keep the PRs whose head starts with `factory/<n>-`.
 - **Work branch:** `git branch -r --list 'origin/factory/<n>-*'`.
-- **Comments:** `gh api --paginate repos/<owner>/<repo>/issues/<n>/comments`.
-  Find the latest `plan`, `decomposition` and `children` comments by their
+- **Open PR:** for each work branch,
+  `gh pr list --repo <owner>/<repo> --head <branch> --state open --json url,headRefName,headRefOid`.
+  `<branch>` is the name without `origin/`. Looking up by head keeps a busy
+  repo's PR list from hiding it.
+- **Comments** (read in Start step 6): find the latest `plan`, `decomposition` and `children` comments by their
   markers ([protocol.md](../sp-factory/protocol.md#markers)), and the human
   feedback after them
   ([protocol.md](../sp-factory/protocol.md#human-feedback)).
@@ -68,13 +75,22 @@ Evaluate the rows top to bottom; the first match wins.
 | An open PR from `factory/<n>-*` | **watch** (run pr-watch only) |
 | A valid approval on a `decomposition` comment and no `children` comment | **decompose** |
 | Human feedback after the latest `plan` or `decomposition` comment, and no valid approval | **revise** (with or without `awaiting-plan-approval`; a hand-back mid-gate lands here) |
-| `plan-approved` after the latest `plan` comment, but the spec or plan changed after the approved SHA | `needs-human`: "the approval does not match the current plan" |
+| `plan-approved` after the latest `plan` comment, but the approved SHA is no longer an ancestor of the branch head, or the spec or plan changed after it | `needs-human`: "the approval does not match the current plan" |
 | A valid approval on a `plan` comment | **execute** |
-| A `factory/<n>-*` branch exists with no `plan` comment (crash, or handed back from `needs-human`) | **continue**: read the whole issue thread, the human's answers included, and redo from the spec on that branch |
+| A `factory/<n>-*` branch exists with no `plan` and no `decomposition` comment (crash, or handed back from `needs-human`) | **continue**: read the whole issue thread, the human's answers included, and redo from the spec on that branch |
 | No `factory/<n>-*` branch and no `decomposition` comment | **new** |
 | Anything else (e.g. a gate still open with no feedback) | Nothing to do. End with `Needs human: <issue-url> — no actionable stage` |
 
 ## new and continue
+
+**continue, first:** if the branch already holds a committed spec and plan
+for this issue, do not redo them.
+- **`gates: async`:** post the `plan` comment for the branch head, add
+  `awaiting-plan-approval`, and end at the gate.
+- **`gates: auto`:** go to **execute**, which resumes from the first plan
+  task the branch's commits do not cover.
+
+Otherwise **continue** runs as **new** on the existing branch:
 
 1. **Branch.**
    - **new:** `git switch -c factory/<n>-<slug> origin/<default-branch>`,
@@ -101,7 +117,7 @@ Evaluate the rows top to bottom; the first match wins.
 4. **Gate.**
    - **`gates: async`:** post the `plan` comment with the pushed head SHA,
      add `awaiting-plan-approval`, and end.
-   - **`gates: auto`:** go on to **execute**, step 2, on this branch.
+   - **`gates: auto`:** go on to **execute**.
 
 ## revise
 
@@ -127,8 +143,8 @@ Evaluate the rows top to bottom; the first match wins.
      implementer subagents on `models.build` ([unattended.md](unattended.md));
    - `native` → `superpowers:executing-plans`;
    - `subagent` without a subagent tool → `native`, said out loud;
-   - `ask` is never asked in a factory run: `subagent` when a subagent
-     tool exists, otherwise `native`.
+   - `ask` resolves to `subagent` when a subagent tool exists, else
+     `native`. It is never asked.
 3. **Finish.** Invoke `superpowers:finishing-a-development-branch` under the
    resolved config, with `finish: pr` and the default branch as base. It
    runs pre-PR checks (with Proof) and cross-review, with review rounds
@@ -140,14 +156,19 @@ Evaluate the rows top to bottom; the first match wins.
    5. **Needs attention**;
    6. the existing pre-PR and cross-review sections.
 4. **Watch.** pr-watch
-   ([pr-watch.md](../finishing-a-development-branch/pr-watch.md)), with
+   ([pr-watch.md](../finishing-a-development-branch/pr-watch.md)) runs
+   inside finishing when the resolved `watchPr` is `true`, once, with
    rounds capped by `limits.maxPrWatchRounds`. Its factory stop posts the
-   `pr-ready` comment, or stops for a human.
+   `pr-ready` comment, or stops for a human. With `watchPr: false` the run
+   ends after the PR opens.
 
 ## watch
 
 `git switch -c <branch> --track origin/<branch>` on the PR's head branch.
-Run pr-watch only, as in **execute** step 4.
+Run pr-watch only
+([pr-watch.md](../finishing-a-development-branch/pr-watch.md)), with
+rounds capped by `limits.maxPrWatchRounds`. Its factory stop posts the
+`pr-ready` comment, or stops for a human.
 
 ## decompose
 

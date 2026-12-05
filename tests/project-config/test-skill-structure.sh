@@ -332,6 +332,11 @@ require_text "$F" "Cross-provider review: not run — <reason>"
 require_text "$F" "repo has no verify skill (run /sp-factory-onboard)"
 require_text "$F" "models.build"
 require_text "$F" "Answer every thread first"
+require_text "skills/sp-issue/SKILL.md" "no \`plan\` and no \`decomposition\` comment"
+require_text "skills/sp-issue/SKILL.md" "--head <branch>"
+require_text "skills/sp-issue/SKILL.md" "after the latest factory comment"
+require_text "skills/sp-issue/unattended.md" "more than one \`verify-*\` skill"
+require_text "skills/sp-issue/unattended.md" "Never offered"
 
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
