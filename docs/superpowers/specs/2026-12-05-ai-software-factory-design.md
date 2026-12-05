@@ -423,17 +423,18 @@ wins**.
 3. Resolve the effective config (Component 4).
 4. Fetch `origin`.
 
-**Stage detection:**
+**Stage detection.** Evaluate the rows top to bottom; the first match wins.
 
 | GitHub state | Stage |
 |---|---|
+| An open PR from `factory/<n>-*` | **watch** (run pr-watch only) |
 | A valid approval on a `decomposition` comment and no `children` comment | **decompose** |
-| No `factory/<n>-*` branch on the remote | **new** |
-| Branch exists, no `plan` comment (crash, or handed back from `needs-human`) | **continue**: read the whole issue thread, the human's answers included, and redo from the spec on that branch |
-| `awaiting-plan-approval` and human feedback after the latest plan | **revise** |
+| `awaiting-plan-approval` and human feedback after the latest `plan` or `decomposition` comment | **revise** |
+| `plan-approved` on a `plan` comment, but the branch moved past the approved SHA | `needs-human`: "the approval does not match the current plan" |
 | A valid approval on a `plan` comment | **execute** |
-| `plan-approved` but the branch moved past the approved SHA | `needs-human`: "the approval does not match the current plan" |
-| An open PR from the branch | **watch** (run pr-watch only) |
+| A `factory/<n>-*` branch exists with no `plan` comment (crash, or handed back from `needs-human`) | **continue**: read the whole issue thread, the human's answers included, and redo from the spec on that branch |
+| No `factory/<n>-*` branch and no `decomposition` comment | **new** |
+| Anything else (e.g. a gate still open with no feedback) | Nothing to do. End with `Needs human: <issue-url> — no actionable stage` |
 
 **new / continue:**
 1. Check out `factory/<n>-<slug>` from `origin/<default>` (new), or the
