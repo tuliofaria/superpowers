@@ -52,10 +52,12 @@ round's findings. `claude -p` needs network access and writes under
 `~/.claude`; the default Codex sandbox blocks both. Request escalated
 permissions for this one command.
 
-**Review model.** When the resolved config has `models.review`, the Codex
-command adds `-c model="<model>" -c model_reasoning_effort="<effort>"`
-and the Claude command adds `--model <model> --effort <effort>`. Without
-it, behavior is unchanged.
+**Review model.** In factory runs, when the resolved config has
+`models.review`, the Codex command adds
+`-c model="<model>" -c model_reasoning_effort="<effort>"` and the Claude
+command adds `--model <model> --effort <effort>`. Without it, and outside
+factory runs, behavior is unchanged: `models` has no effect there (see
+[project-config.md](../sp-init/project-config.md#factory-runs)).
 
 ## The loop (at most 2 rounds) (factory runs: `limits.maxReviewRounds`)
 
