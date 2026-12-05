@@ -75,7 +75,7 @@ Fields used:
 | `workers[]`: `env`, `label`, `tags`, `maxParallel`, `foreman` | The fleet. `env` is the worker's environmentId. |
 | `placement.never` | Environment ids that are never a worker and never run the foreman. |
 | `placement.whenNoWorker` | Must be `"wait"`. |
-| `placement.projectRoot` | Factory clones live at `<projectRoot>/<repo>`. A leading `~` is the worker's home directory. |
+| `placement.projectRoot` | The expected layout, for documentation only. Never used as a path: each worker's factory root is resolved in Step 3. |
 | `limits.maxParallel`, `limits.maxPerRepo` | Fleet and per-repo caps. |
 | `models.spec` | The dispatched run's model, unless the repo overrides it. |
 | `profiles`, `exclude` | Backlog filters. |
@@ -91,14 +91,25 @@ Then check, in this order:
 
 ### 3. Fleet preflight
 
+A `workers[]` entry without `env` has capacity 0, reported "no env".
+Never make a dispatch call without an explicit environmentId.
+
 For each `workers[]` entry whose `env` is not in `placement.never`:
 
 - Follow [Preflight](../sp-worker-check/SKILL.md#preflight). A worker that
   fails it has capacity 0 for this run. Report the reason.
+- Resolve the worker's factory root, an absolute path: the parent
+  directory of the worker's `factory` home project, the project whose
+  repository identity is `github.com/<owner>/factory`. A worker without
+  that project has capacity 0, reported "no factory home project (run
+  sp-worker-check)".
 - List live factory runs on the worker: runs titled
   `factory: <owner>/<repo>#<n>` in status `preparing`, `queued`,
   `starting` or `running`. A run that ended its turn to wait for a PR wake
-  is not live and holds no slot.
+  is not live and holds no slot. Do this on every worker whose thread list
+  can be read, even one that failed preflight or has capacity 0: its live
+  runs count toward `limits.maxPerRepo` and the fleet cap. A worker whose
+  thread list cannot be read has unknown live runs. Report it.
 - Free slots: the worker's `maxParallel` minus its live runs, never below 0.
 
 A dispatch is allowed only while the fleet's live runs, all workers
@@ -130,6 +141,10 @@ Three queues, in priority order:
      `ahead` or `identical` (the SHA is an ancestor of the head), and no
      entry of `files` is under `docs/superpowers/specs/` or
      `docs/superpowers/plans/`.
+   - The compare API lists at most 300 files. With 300 or more, the foreman
+     cannot prove the spec and plan unchanged: it dispatches the resume
+     anyway, and sp-issue's own `git diff` check decides (a mismatch there
+     goes to `needs-human`).
 2. **Revision:** `awaiting-plan-approval`, no valid approval, and human
    feedback after the latest `plan` or `decomposition` comment
    ([protocol.md](protocol.md#human-feedback)).
@@ -184,9 +199,10 @@ Find the repo's project on the chosen worker:
 1. Keep the worker's projects whose repository identity is
    `github.com/<owner>/<repo>`. Identity comes from that key, never from a
    path.
-2. Among those, use only the one whose root is `<projectRoot>/<repo>`. The
-   path selects among matches and never defines identity.
-3. None: clone `<owner>/<repo>` to `<projectRoot>/<repo>` on the worker and
+2. Among those, use only the one whose root is `<root>/<repo>`, where
+   `<root>` is the worker's factory root from Step 3. The path selects
+   among matches and never defines identity.
+3. None: clone `<owner>/<repo>` to `<root>/<repo>` on the worker and
    register it as a project. With `--dry-run`, record "would clone" and go
    on.
 4. Any failure here is a placement failure: no claim, the slot stays free,
@@ -280,6 +296,10 @@ have:
 - no live run titled exactly `factory: <owner>/<repo>#<n>`. Dispatches of
   this run count as live.
 
+If the thread list of the worker named by the issue's `ai-worker:<label>`
+could not be read (Step 3), its run could be live there unseen: report
+the issue as "unknown (<label> unreadable)", never as a stale claim.
+
 **Stuck watches:** from the same issues, those with an open PR from
 `factory/<n>-*`, no `pr-ready` comment, and no live run, whose last factory
 activity is more than 2 hours old. Last activity is the latest of the PR's
@@ -295,7 +315,7 @@ there is something to act on:
 - an unhealthy worker;
 - a new `needs-human`: an open issue with `needs-human` whose latest
   `needs-human` comment is newer than the latest `status` comment
-  (`gh search issues --owner <owner> --label needs-human --state open --json repository,number,url`);
+  (`gh search issues --owner <owner> --label needs-human --state open --limit 1000 --json repository,number,url`);
 - a stale claim;
 - a stuck watch;
 - a repo flagged for onboarding: an `ai-ready` issue in a repo that is not
@@ -319,7 +339,8 @@ of a paged list (`cursor`).
 | 1. Who am I | `t3_environment_read()` → `environmentId`. |
 | 3. Preflight | As [Preflight](../sp-worker-check/SKILL.md#preflight) says: `t3_environment_links` (linked and answering), `orchestrator_capabilities(environmentId)` (providers without `constraints`, models in the catalog). |
 | 3. Live runs | `t3_thread_list(environmentId, allProjects: true, titleContains: "factory: ", statuses: [preparing, queued, starting, running])`. Keep the titles that start with `factory: ` and read `<owner>/<repo>#<n>` from them. |
-| 6. Project | `t3_project_list(environmentId)` → keep `repositoryIdentity.canonicalKey == "github.com/<owner>/<repo>"`, then the one whose `workspaceRoot` is `<projectRoot>/<repo>` (`~` is the worker's home). None: `t3_project_clone(environmentId, repository: "<owner>/<repo>", destinationPath: "<projectRoot>/<repo>")`, then `t3_project_create(environmentId, title: "<repo>", workspaceRoot: "<projectRoot>/<repo>")`. |
+| 3. Factory root | `t3_project_list(environmentId)` → the project with `repositoryIdentity.canonicalKey == "github.com/<owner>/factory"`. `<root>` is the parent directory of its `workspaceRoot`. |
+| 6. Project | `t3_project_list(environmentId)` → keep `repositoryIdentity.canonicalKey == "github.com/<owner>/<repo>"`, then the one whose `workspaceRoot` is `<root>/<repo>`. None: `t3_project_clone(environmentId, repository: "<owner>/<repo>", destinationPath: "<root>/<repo>")`, then `t3_project_create(environmentId, title: "<repo>", workspaceRoot: "<root>/<repo>")`. |
 | 8. Dispatch | `t3_thread_launch` (below). |
 
 **Dispatch:** `t3_thread_launch` with:
@@ -328,7 +349,10 @@ of a paged list (`cursor`).
 - `projectId`: from Step 6;
 - `modelSelection: {instanceId: models.spec.provider, model: models.spec.model, options: {effort: models.spec.effort}}`;
 - `workspaceStrategy: {type: "worktree", baseRef: "origin/<default-branch>", startFromOrigin: true}`;
-- `delegatedFrom: {environmentId, threadId, title}` of this foreman thread;
+- `delegatedFrom: {environmentId, threadId, title}` of this foreman thread,
+  only when its id is known: `threadId` is `currentThreadId` from a
+  `t3_thread_list` response, and `title` is this thread's title. If the id
+  is not known, omit `delegatedFrom` entirely. Never pass a partial object;
 - `title: "factory: <owner>/<repo>#<n>"`;
 - `message`: the dispatch message from Step 8.
 
