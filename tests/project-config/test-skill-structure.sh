@@ -365,6 +365,8 @@ for t in "## Preflight" "## Full check" "## Foreman host" "## Guided link" "## A
          "\`--version\` alone does not prove a login" "never on a schedule"; do
     require_text "$F" "$t"; done
 require_text "skills/sp-factory/SKILL.md" "../sp-worker-check/SKILL.md#preflight"
+for t in "placement.never" "skipped (never)" "no factory home project" "delegate_task" "t3_thread_launch"; do
+    require_text "$F" "$t"; done
 
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"

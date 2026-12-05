@@ -16,9 +16,9 @@ that invoked this skill.
   `factory.json`. Without it, check every worker.
 - `--preflight` (optional): run only [Preflight](#preflight). No full check.
 
-This skill is read-only. It never edits policy and never merges. Its only
-GitHub writes are the `status` comment on the "Factory status" issue (when
-run on a schedule) and the `t3_environment_link` of the
+This skill is read-only. It never edits policy and never merges. It
+writes only two things: the `status` comment on the "Factory status" issue
+(when run on a schedule) and the `t3_environment_link` of the
 [Guided link](#guided-link).
 
 ## Policy
@@ -51,7 +51,7 @@ is PASS or FAIL with a reason:
 |---|---|
 | Not in `placement.never` | The env is not listed. A listed env is "skipped (never)", not FAIL. |
 | Reachable | The env is linked (in `t3_environment_links`) or is the current environment. |
-| Answers | The env responds to a read call. |
+| Answers | `t3_project_list(environmentId)` returns. |
 | Providers | `orchestrator_capabilities(environmentId)` lists every provider named in `models` with no `constraints`, and the policy's models exist in the catalog. |
 | Home project | The worker has a `factory` home project, the project whose repository identity is `github.com/<owner>/factory`. Without it: FAIL, "no factory home project". |
 
@@ -81,7 +81,7 @@ its Preflight reason and gets no full check.
 | `codex login status` | It reports a logged-in account. |
 | `gh auth status` | Logged in, with scopes `repo` and `read:org`. |
 | `node -v`, `pnpm -v` | Both print a version. |
-| Fork version | The `superpowers@*` entry in `~/.claude/plugins/installed_plugins.json` has the same version on every worker. A mismatch is FAIL on the worker that differs from the majority. |
+| Fork version | The `superpowers@*` entry in `~/.claude/plugins/installed_plugins.json` has the same version on every worker. A mismatch is FAIL on every worker, with each worker's version listed. |
 | `xcodebuild -version` | Prints a version. Only on workers whose `tags` include `ios`. |
 
 `--version` alone does not prove a login. Always run the status command
@@ -89,9 +89,11 @@ too.
 
 ## Foreman host
 
-Also checked, only where this environment is the `foreman: true` worker:
+Run when the current environment is the `env` of the `foreman: true`
+worker, including with `--preflight`. On any other host, skip this section.
+Check that:
 
-- this environment is the `foreman: true` worker;
+- exactly one worker has `foreman: true`;
 - every worker not in `placement.never` appears in `t3_environment_links`
   and answers.
 
@@ -128,6 +130,6 @@ Every call that takes an `environmentId` gets it explicitly, from
 | Who am I | `t3_environment_read()` → `environmentId`. |
 | Reachable | `t3_environment_links` lists linked environments. |
 | Providers | `orchestrator_capabilities(environmentId)`. |
-| Home project | `t3_project_list(environmentId)` → the project with `repositoryIdentity.canonicalKey == "github.com/<owner>/factory"`. |
+| Answers, Home project | `t3_project_list(environmentId)`. A response is Answers; the project with `repositoryIdentity.canonicalKey == "github.com/<owner>/factory"` is the home project. |
 | Full check, other worker | `delegate_task` with `target.environmentId`, read-only; fallback `t3_thread_launch(environmentId, projectId)`, read-only. |
 | Guided link | `request_secret`, then `t3_environment_link`. |
