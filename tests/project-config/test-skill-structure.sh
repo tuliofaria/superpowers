@@ -368,6 +368,16 @@ require_text "skills/sp-factory/SKILL.md" "../sp-worker-check/SKILL.md#preflight
 for t in "placement.never" "skipped (never)" "no factory home project" "delegate_task" "t3_thread_launch"; do
     require_text "$F" "$t"; done
 
+# --- sp-factory-onboard ---
+F="skills/sp-factory-onboard/SKILL.md"
+require_file "$F"
+require_text "$F" "name: sp-factory-onboard"
+require_text "$F" "disable-model-invocation: true"
+for t in "labels.json" "gh label create" "--force" "exclude" "astro.config" "\`requires\`" '"ios"' \
+         "superpowers:create-verification-skill" "do not set \`factory: true\`" "factory/onboard" \
+         "never merges" "one question at a time" ".superpowers.json"; do
+    require_text "$F" "$t"; done
+
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
     exit 1
