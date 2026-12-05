@@ -1,0 +1,341 @@
+---
+name: sp-factory
+description: Use only when your human partner or a scheduled task explicitly runs /sp-factory — runs one foreman pass over the org backlog
+argument-hint: <owner>/factory [--dry-run]
+disable-model-invocation: true
+---
+
+# sp-factory — Foreman
+
+Run with: $ARGUMENTS
+
+If `$ARGUMENTS` appears literally above, take the inputs from the message
+that invoked this skill.
+
+**Announce:** "factory foreman: <owner>/factory" (add "— dry run" with
+`--dry-run`).
+
+<HARD-GATE>
+Never dispatch to, or run the foreman on, an environment listed in
+placement.never. Every dispatch carries an explicit worker environmentId
+taken from factory.json. With no free worker, leave the issue untouched
+for the next run: whenNoWorker is "wait", never a fallback to the
+caller's machine and never a dispatch without environmentId. If this
+environment is not the worker marked "foreman": true, stop — unless
+--dry-run, which computes and reports without labeling or dispatching.
+</HARD-GATE>
+
+One pass: find work, place each item on a worker, claim it, dispatch it,
+report, end. The foreman never runs an issue itself and never waits for a
+worker.
+
+Every label, marker, branch name and comment format comes from
+[protocol.md](protocol.md). Do not paraphrase a marker.
+
+## Inputs
+
+| Input | Form | When missing |
+|---|---|---|
+| Policy repo | `<owner>/factory` | Required. Without it there is no policy: say so and stop. |
+| Dry run | `--dry-run` | A real run. |
+
+**Dry run** computes everything and writes nothing: no clone, no project,
+no label, no comment, no dispatch, no status comment. The report says what
+would have happened.
+
+## Harness
+
+Dispatch needs an adapter. The only one is [Adapter: T3](#adapter-t3).
+In any other harness, stop before Step 1 with
+"sp-factory: no dispatch adapter for this harness". This holds with
+`--dry-run` too: counting live runs needs the adapter.
+
+## Steps
+
+### 1. Who am I
+
+Read this environment's id and keep it. Step 2 checks it right after the
+policy is read.
+
+### 2. Policy
+
+Read `factory.json` at the policy's current head, and pin that SHA:
+
+```bash
+sha=$(gh api repos/<owner>/factory/commits/HEAD --jq .sha)
+gh api "repos/<owner>/factory/contents/factory.json?ref=$sha" --jq .content | base64 -d
+```
+
+Every claim comment and every dispatch of this run uses that SHA.
+
+Fields used:
+
+| Field | Use |
+|---|---|
+| `workers[]`: `env`, `label`, `tags`, `maxParallel`, `foreman` | The fleet. `env` is the worker's environmentId. |
+| `placement.never` | Environment ids that are never a worker and never run the foreman. |
+| `placement.whenNoWorker` | Must be `"wait"`. |
+| `placement.projectRoot` | Factory clones live at `<projectRoot>/<repo>`. A leading `~` is the worker's home directory. |
+| `limits.maxParallel`, `limits.maxPerRepo` | Fleet and per-repo caps. |
+| `models.spec` | The dispatched run's model, unless the repo overrides it. |
+| `profiles`, `exclude` | Backlog filters. |
+
+Then check, in this order:
+
+1. This environment is in `placement.never`: stop, even with `--dry-run`.
+   Write nothing.
+2. This environment is not the `workers[]` entry with `foreman: true`, and
+   this is not `--dry-run`: stop.
+3. `version` is not `1`, or `placement.whenNoWorker` is not `"wait"`:
+   stop and report why.
+
+### 3. Fleet preflight
+
+For each `workers[]` entry whose `env` is not in `placement.never`:
+
+- Follow [Preflight](../sp-worker-check/SKILL.md#preflight). A worker that
+  fails it has capacity 0 for this run. Report the reason.
+- List live factory runs on the worker: runs titled
+  `factory: <owner>/<repo>#<n>` in status `preparing`, `queued`,
+  `starting` or `running`. A run that ended its turn to wait for a PR wake
+  is not live and holds no slot.
+- Free slots: the worker's `maxParallel` minus its live runs, never below 0.
+
+A dispatch is allowed only while the fleet's live runs, all workers
+together, are fewer than `limits.maxParallel`. Every dispatch of this run
+counts as a live run, on its worker and for its repo, from then on.
+
+### 4. Queues
+
+Read the claimed issues once:
+
+```bash
+gh search issues --owner <owner> --label ai-in-progress --state open \
+  --limit 1000 --json repository,number,title,labels \
+  -- -label:needs-human
+```
+
+For each one with `awaiting-plan-approval`, read its comments
+(`gh api --paginate repos/<owner>/<repo>/issues/<n>/comments`) and its
+events (`gh api --paginate repos/<owner>/<repo>/issues/<n>/events`). Find
+the latest `plan` and `decomposition` comments by their markers.
+
+Three queues, in priority order:
+
+1. **Resume:** `awaiting-plan-approval` and `plan-approved`, with a valid
+   approval ([protocol.md](protocol.md#approval-validity)). The foreman has
+   no checkout, so it checks a plan's two SHA conditions on GitHub:
+   - the work branch: `gh api "repos/<owner>/<repo>/git/matching-refs/heads/factory/<n>-"`;
+   - `gh api repos/<owner>/<repo>/compare/<sha>...<branch>`: `status` is
+     `ahead` or `identical` (the SHA is an ancestor of the head), and no
+     entry of `files` is under `docs/superpowers/specs/` or
+     `docs/superpowers/plans/`.
+2. **Revision:** `awaiting-plan-approval`, no valid approval, and human
+   feedback after the latest `plan` or `decomposition` comment
+   ([protocol.md](protocol.md#human-feedback)).
+3. **Backlog:**
+
+   ```bash
+   gh search issues --owner <owner> --label ai-ready --state open \
+     --sort created --order asc --limit 1000 \
+     --json repository,number,title,labels \
+     -- -label:ai-in-progress -label:needs-human
+   ```
+
+   Then drop, and report each drop with its reason:
+   - repos whose name matches an `exclude` glob ("excluded");
+   - repos without `"factory": true` in `.superpowers.json` on the default
+     branch ("not opted in");
+   - repos whose `profile` is missing or is not a key of `profiles`
+     ("no profile");
+   - issues with an open "blocked by" dependency
+     (`gh api repos/<owner>/<repo>/issues/<n>/dependencies/blocked_by`),
+     reported as "blocked by #<x>".
+
+   Exactly 1000 results means the search cap was hit. Say so in the report.
+
+Read `.superpowers.json` once per repo per run, for every repo with an item
+in any queue:
+`gh api repos/<owner>/<repo>/contents/.superpowers.json --jq .content | base64 -d`.
+No file means not opted in. Placement reads its `requires`, and dispatch
+reads its `models.spec`.
+
+An issue is dispatched at most once per run. An issue found in both the
+resume and the revision queue is a resume: resume wins over revision.
+
+### 5. Placement
+
+For each item, in queue order:
+
+- **Candidates:** the workers of Step 3 (never one in `placement.never`)
+  whose `tags` include every tag in the repo's
+  `requires`, with a free slot, and with fewer than `limits.maxPerRepo`
+  live runs for this repo across the fleet. Runs for a repo are counted by
+  the title prefix `factory: <owner>/<repo>#`.
+- **Choice:** the most free slots, then `factory.json` order.
+- **None, or the fleet is at `limits.maxParallel`:** the item is
+  "waiting". Leave it untouched and report why (no worker with the tags,
+  no free slot, repo at `maxPerRepo`, fleet full).
+
+### 6. Project on the worker
+
+Find the repo's project on the chosen worker:
+
+1. Keep the worker's projects whose repository identity is
+   `github.com/<owner>/<repo>`. Identity comes from that key, never from a
+   path.
+2. Among those, use only the one whose root is `<projectRoot>/<repo>`. The
+   path selects among matches and never defines identity.
+3. None: clone `<owner>/<repo>` to `<projectRoot>/<repo>` on the worker and
+   register it as a project. With `--dry-run`, record "would clone" and go
+   on.
+4. Any failure here is a placement failure: no claim, the slot stays free,
+   and it goes in the report.
+
+### 7. Claim
+
+- **New issue:** re-read it first
+  (`gh issue view <n> --repo <owner>/<repo> --json state,labels`). It must
+  be open, carry `ai-ready`, and carry neither `ai-in-progress` nor
+  `needs-human`. Otherwise skip it and report "changed since the search".
+  Then:
+  1. Create `ai-worker:<label>` if the repo lacks it:
+     `gh label create "ai-worker:<label>" --repo <owner>/<repo>` (an
+     "already exists" error is fine).
+  2. `gh issue edit <n> --repo <owner>/<repo> --add-label ai-in-progress --add-label "ai-worker:<label>"`.
+  3. Post the `claim` comment:
+     `gh issue comment <n> --repo <owner>/<repo> --body-file <file>`, the
+     body starting with `<!-- sp-factory:claim worker=<label> policy=<sha> -->`.
+- **Resume or revision:** re-read it first. It must be open, still carry
+  `awaiting-plan-approval`, and not carry `needs-human`. Then remove
+  `awaiting-plan-approval`, swap `ai-worker:` if the worker changed
+  (remove the old one, add `ai-worker:<label>`), and post a `claim`
+  comment.
+- **A claim that fails partway:** restore the labels this claim changed,
+  report it, and do not dispatch.
+- **`--dry-run`:** stop here for this item and record what would have
+  happened.
+
+### 8. Dispatch
+
+Dispatch to the worker's environment: a new run in the repo's project on
+that worker, in a new worktree from `origin/<default-branch>`, titled
+`factory: <owner>/<repo>#<n>`, delegated from this foreman run. The model
+is the resolved `models.spec`: the repo's `.superpowers.json`
+`models.spec` when set, otherwise the policy's
+([project-config.md](../sp-init/project-config.md#factory-runs)). The
+default branch comes from
+`gh repo view <owner>/<repo> --json defaultBranchRef`.
+
+The message is exactly:
+
+```
+/superpowers:sp-issue <issue-url> policy=<owner>/factory@<sha> stage=<new|revise|resume>
+```
+
+- `<issue-url>`: `https://github.com/<owner>/<repo>/issues/<n>`.
+- `stage`: `new` for the backlog, `revise` for a revision, `resume` for a
+  resume. It is a hint; the worker reads GitHub and GitHub wins.
+- No secrets go in the message.
+
+If the dispatch fails after the claim, undo the claim: restore the labels
+as they were before it (a new issue loses `ai-in-progress` and
+`ai-worker:<label>`; a resume or revision gets `awaiting-plan-approval`
+and its previous `ai-worker:` back). Post a `needs-human` comment, with
+the reason and the hand-back sentence
+([protocol.md](protocol.md#hand-back)), only if the undo itself fails. The
+slot stays free.
+
+### 9. No waiting
+
+The foreman does not track workers after the launch. A worker's outcome is
+on GitHub (labels and marked comments) and in its thread's final line. The
+next run's report covers it.
+
+### 10. Report
+
+**In the thread,** always:
+
+- dispatched (issue, worker, stage, run link), resumed, revised;
+- waiting, and why;
+- skipped: excluded, not opted in, no profile, blocked by #<x>, changed
+  since the search;
+- placement, claim and dispatch failures;
+- the fleet table: worker, preflight (PASS, or FAIL with the reason), live
+  runs, free slots, dispatched this run;
+- **Stale claims** (see below);
+- **Stuck watches** (see below);
+- the backlog size, and the 1000 cap if hit.
+
+With `--dry-run`, the same report in "would" form.
+
+**Stale claims:** from the claimed issues of Step 4, those without
+`awaiting-plan-approval` (and, by the search, without `needs-human`) that
+have:
+- no open PR from `factory/<n>-*`: list the branches with
+  `gh api "repos/<owner>/<repo>/git/matching-refs/heads/factory/<n>-"`,
+  then `gh pr list --repo <owner>/<repo> --head <branch> --state open --json url`
+  for each;
+- no `children` comment (a decomposed parent is not stale);
+- no live run titled exactly `factory: <owner>/<repo>#<n>`. Dispatches of
+  this run count as live.
+
+**Stuck watches:** from the same issues, those with an open PR from
+`factory/<n>-*`, no `pr-ready` comment, and no live run, whose last factory
+activity is more than 2 hours old. Last activity is the latest of the PR's
+head commit date and its latest comment or review
+(`gh pr view <url> --json commits,comments,reviews`). The `gh` account is
+shared with your human partner, so any author counts.
+
+**On the "Factory status" issue** (an open issue titled exactly
+"Factory status" in `<owner>/factory`; create it on first use), post a
+`status` comment, starting with `<!-- sp-factory:status -->`, only when
+there is something to act on:
+
+- an unhealthy worker;
+- a new `needs-human`: an open issue with `needs-human` whose latest
+  `needs-human` comment is newer than the latest `status` comment
+  (`gh search issues --owner <owner> --label needs-human --state open --json repository,number,url`);
+- a stale claim;
+- a stuck watch;
+- a repo flagged for onboarding: an `ai-ready` issue in a repo that is not
+  opted in or has no known profile;
+- the backlog cap.
+
+Skip the comment when its list is the same as the latest `status`
+comment's. Never with `--dry-run`.
+
+**Overlapping runs:** the schedule interval must exceed a run's duration.
+The re-read before the claim prevents double claims. There is no lock.
+
+## Adapter: T3
+
+Used when the T3 tools are available. Every call that takes an
+`environmentId` gets it explicitly, from `workers[].env`. Read every page
+of a paged list (`cursor`).
+
+| Step | Tool and arguments |
+|---|---|
+| 1. Who am I | `t3_environment_read()` → `environmentId`. |
+| 3. Preflight | As [Preflight](../sp-worker-check/SKILL.md#preflight) says: `t3_environment_links` (linked and answering), `orchestrator_capabilities(environmentId)` (providers without `constraints`, models in the catalog). |
+| 3. Live runs | `t3_thread_list(environmentId, allProjects: true, titleContains: "factory: ", statuses: [preparing, queued, starting, running])`. Keep the titles that start with `factory: ` and read `<owner>/<repo>#<n>` from them. |
+| 6. Project | `t3_project_list(environmentId)` → keep `repositoryIdentity.canonicalKey == "github.com/<owner>/<repo>"`, then the one whose `workspaceRoot` is `<projectRoot>/<repo>` (`~` is the worker's home). None: `t3_project_clone(environmentId, repository: "<owner>/<repo>", destinationPath: "<projectRoot>/<repo>")`, then `t3_project_create(environmentId, title: "<repo>", workspaceRoot: "<projectRoot>/<repo>")`. |
+| 8. Dispatch | `t3_thread_launch` (below). |
+
+**Dispatch:** `t3_thread_launch` with:
+
+- `environmentId`: the worker's `env`, always explicit;
+- `projectId`: from Step 6;
+- `modelSelection: {instanceId: models.spec.provider, model: models.spec.model, options: {effort: models.spec.effort}}`;
+- `workspaceStrategy: {type: "worktree", baseRef: "origin/<default-branch>", startFromOrigin: true}`;
+- `delegatedFrom: {environmentId, threadId, title}` of this foreman thread;
+- `title: "factory: <owner>/<repo>#<n>"`;
+- `message`: the dispatch message from Step 8.
+
+**Remote fallback.** Only for a remote worker (its `env` is not this
+environment) that refuses the launch: `delegate_task` with
+`target: {environmentId, projectId, providerInstanceId: models.spec.provider, model: models.spec.model, options: {effort: models.spec.effort}}`,
+`isolation: "worktree"`, `title: "factory: <owner>/<repo>#<n>"`, and the
+dispatch message as `task`. Never use `delegate_task` for this
+environment: there it runs only in the caller's project (spike S3). If
+the fallback fails too, the dispatch has failed: undo the claim (Step 8).

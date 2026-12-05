@@ -338,6 +338,21 @@ require_text "skills/sp-issue/SKILL.md" "after the latest factory comment"
 require_text "skills/sp-issue/unattended.md" "more than one \`verify-*\` skill"
 require_text "skills/sp-issue/unattended.md" "Never offered"
 
+# --- sp-factory ---
+F="skills/sp-factory/SKILL.md"
+require_file "$F"
+require_text "$F" "name: sp-factory"
+require_text "$F" "disable-model-invocation: true"
+require_text "$F" "<HARD-GATE>"
+require_text "$F" "</HARD-GATE>"
+require_order "$F" "<HARD-GATE>" "## Steps"
+for t in "placement.never" "whenNoWorker" "--dry-run" "-label:ai-in-progress -label:needs-human" "--limit 1000" \
+         "canonicalKey" "t3_thread_launch" "workspaceStrategy" "delegatedFrom" "titleContains: \"factory: \"" "t3_project_clone" "t3_project_create" \
+         "maxPerRepo" "Factory status" "Stale claims" "Stuck watches" "undo the claim" "dispatched at most once per run" \
+         "superpowers:sp-issue" "## Adapter: T3" "no dispatch adapter for this harness" "protocol.md" \
+         "../sp-worker-check/SKILL.md#preflight" "blocked by #"; do
+    require_text "$F" "$t"; done
+
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
     exit 1
