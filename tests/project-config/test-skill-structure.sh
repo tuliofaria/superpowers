@@ -378,6 +378,19 @@ for t in "labels.json" "gh label create" "--force" "exclude" "astro.config" "\`r
          "never merges" "one question at a time" ".superpowers.json"; do
     require_text "$F" "$t"; done
 
+# --- proof ---
+F="skills/finishing-a-development-branch/pre-pr-checks.md"
+for t in "## Step B2: Publish evidence" "evidence.repo" "--depth 1 --filter=blob:none --no-checkout" "<repo>-<n>" \
+         "?raw=true\" width=\"640\">" "[▶ <feature>.mp4]" "10 MB" "evidence not published" "## Proof" \
+         "Checked at \`<sha>\`" "Proof: not run — <reason>" "Outside factory runs" "never \`raw.githubusercontent.com\`"; do
+    require_text "$F" "$t"; done
+require_order "$F" "## Step B2: Publish evidence" "## Step C: Fix loop"
+if [ "$(grep -c 'raw.githubusercontent.com' "$REPO_ROOT/$F")" -eq 1 ]; then
+    pass "$F mentions raw.githubusercontent.com only to forbid it"
+else
+    fail "$F must mention raw.githubusercontent.com exactly once (the never line)"
+fi
+
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"
     exit 1

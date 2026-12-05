@@ -22,6 +22,7 @@ problem again, and do not retry a drift fix for it.
 them, even when it lives inside the skill directory. Stage by explicit
 path only the files the commit is about: the generated or fixed skill
 files, or the source and test files the fix touched.
+Evidence never enters the PR branch.
 
 ## Step A: Blast radius
 
@@ -98,6 +99,41 @@ Follow `superpowers:blast-radius` on `<base-branch>..HEAD`.
      Never record a pass. Fixed → re-run Step B. Skip → the PR section
      reads `Not run — <reason>; skipped by <human partner>.`
 
+## Step B2: Publish evidence
+
+Outside factory runs, skip this step: evidence stays local and is never
+committed. A factory run is finishing invoked by `sp-issue`. It carries the
+issue (which gives `<repo>` and `<n>`) and the pinned policy
+(`policy=<owner>/factory@<sha>`). Read `evidence.repo` from that pinned
+policy, as `project-config.md` describes under "Factory runs". Run this step
+only on the pass that goes on to Step D, so the evidence matches the commit
+named in `Checked at`.
+
+No `evidence.repo` in the policy: skip publishing. Proof still shows the
+`Checked at` line and the results, and says
+"evidence not published — policy has no evidence.repo". This never blocks
+the PR.
+
+1. Clone the evidence repo lightly:
+   `git clone --depth 1 --filter=blob:none --no-checkout <evidence-repo-url>`,
+   into a temporary directory outside the PR worktree.
+2. Check out branch `<repo>-<n>`, or create it as an orphan branch.
+3. Copy the evidence to `<pr-head-short-sha>/<feature>/<file>`. Skip files
+   over 10 MB and note each one in Proof.
+4. Commit, then push normally. If the push is rejected, Proof says
+   "evidence not published — <reason>". This never blocks the PR.
+5. Reference files by the evidence commit SHA, never a branch name:
+   - Image or GIF:
+     `<img src="https://github.com/<evidence-repo>/blob/<sha>/<path>?raw=true" width="640">`
+   - Video, as a link:
+     `[▶ <feature>.mp4](https://github.com/<evidence-repo>/blob/<sha>/<path>)`
+   - Use the `github.com/.../blob/` form for every file, and
+     never `raw.githubusercontent.com` (broken for private repos).
+     Never `<video>`: GitHub strips it.
+
+The evidence lives only in the evidence repo. Never `git add` it in the PR
+worktree.
+
 ## Step C: Fix loop
 
 - **A round:** take the pass that just finished (every enabled step run
@@ -133,10 +169,48 @@ Add the section for each enabled step:
 
 - `Checked at` is `git rev-parse --short HEAD` when the last pass
   finished.
-- Evidence stays local; the PR lists the paths and does not upload
-  artifacts.
+- Outside factory runs, evidence stays local; the PR lists the paths and
+  does not upload artifacts. In factory runs it is published by Step B2
+  and shown in `## Proof` below.
 - A step that did not run reads `Not run — <reason>.`
 - Write "none" for an empty list.
+
+### Proof (factory runs)
+
+In factory runs with `verify` enabled, put `## Proof` at the top of the PR
+body, above `## Blast radius` and `## Verification`:
+
+```markdown
+## Proof
+Checked at `<sha>` · verify-<app>
+
+### <feature / journey>
+✅ <what was done and what was seen>
+<img …> <img …>
+[▶ recording](…)
+```
+
+- `<sha>` is the PR head short sha that was verified, the same one the
+  evidence directory is named for. A later run reads it to see whether
+  Proof is stale and to update the section in place. Keep the heading and
+  that line exactly in this form.
+- One `### <feature / journey>` block per feature Step B ran on the final
+  pass.
+- Policy has no `evidence.repo`, or the push was rejected: keep the
+  `Checked at` line and the results, and add the
+  "evidence not published — <reason>" line in place of the images.
+
+By profile:
+
+| Profile | Proof |
+|---|---|
+| `app` | The `verify-<app>` journeys the diff touches. |
+| `site` | The changed pages at desktop and mobile widths: "after" only, and "before" only if the repo's verify skill already captures it. |
+| `docs` | No Proof section. |
+
+No proof possible: write `Proof: not run — <reason>`. Reasons include
+"repo has no verify skill (run /sp-factory-onboard)" and an environment
+problem. This is reported, never `needs-human`.
 
 ## Interaction with cross-review and pr-watch
 
