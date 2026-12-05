@@ -56,7 +56,7 @@ using the `databaseId` of the thread's first comment.
 | Reviewer | Recognize by | States | Re-trigger | Severity rule |
 |---|---|---|---|---|
 | CodeRabbit | author `coderabbitai[bot]` (REST) / `coderabbitai` (GraphQL) | reviewing / rate limited / clean / reviewed with findings (markers below). A rate limit counts for HEAD only when its `headCommitId` matches HEAD. | `@coderabbitai review`, after the wait. **Never** tick "Run on-demand review". | Every thread and outside-diff finding needs an answer, whatever its label. |
-| Grok PR Reviewer | body ends with `by Grok PR Reviewer` (posted from the PR author's account) | Present or absent. Never waited for. | None. | Classify each thread from its content (below). Minor and pre-existing threads do not block and need no reply; they go into the report. Anything else is handled like any finding. |
+| Grok PR Reviewer | body ends with `by Grok PR Reviewer` (posted from the PR author's account) | Present or absent. Never waited for. (Factory runs: see Answer everything before stopping.) | None. | Classify each thread from its content (below). Minor and pre-existing threads do not block and need no reply; they go into the report. Anything else is handled like any finding. |
 | Anyone else (humans, unknown bots) | any other thread | Not waited for; existing threads are handled. | None. | Every thread needs an answer. |
 
 **CodeRabbit** keeps one summary comment per PR and edits it in place. Read
@@ -222,9 +222,9 @@ cross-review does:
 
 ## Adapter: T3
 
-Used when `watch_pull_request` is available. Everything above stays the
-fallback for every other harness. Here T3 wakes the thread, so you do not
-poll or sleep.
+Used when `watch_pull_request` is available. The polling and sleeps in
+**Waiting** stay the fallback for every other harness. Here T3 wakes the
+thread, so you do not poll or sleep.
 
 1. **Register.** After the PR is created, call
    `watch_pull_request(url, until: "checks")` once, then end the turn.
@@ -242,9 +242,13 @@ poll or sleep.
    call `schedule_task` once with `schedule: {type: "once", runAt}` and
    `bindToCurrentThread: true`. It wakes this same thread once at
    `runAt`, and the task removes itself after it runs (spike S2). It is a
-   single timer, not polling. The foreman's "stuck watch" report remains
-   the safety net.
-5. **On every stop,** call `unwatch_pull_request` before handing back.
+   single timer, not polling. Keep at most one pending timer: before
+   scheduling a new one, delete the previous one with
+   `delete_scheduled_task`. The timer's prompt is
+   `PR watch wake: <pr-url> — run step 2 of the T3 adapter`. The foreman's
+   "stuck watch" report remains the safety net.
+5. **On every stop,** call `unwatch_pull_request` and delete any pending
+   timer with `delete_scheduled_task` before handing back.
 
 ## Answer everything before stopping
 
@@ -280,7 +284,7 @@ Checks: green · CodeRabbit: no actionable comments (<sha>) · Rounds: 1/3
 
 Write "none" for an empty list. If `verify` is on and a fix commit touched
 a user-facing feature, say in this section that
-verification was not re-run for it.
+verification was not re-run for it, unless re-proof (factory runs) re-ran it.
 
 Then write it into the PR body once. Read
 the current body (`gh pr view <n> --json body -q .body`). With your
@@ -300,6 +304,15 @@ below, and re-proof. Marker formats, final lines and hand back are in
 [`../sp-factory/protocol.md`](../sp-factory/protocol.md); do not restate
 them.
 
+**Replies at every stop.** Every Grok Minor and pre-existing thread gets
+its one-line reply at every stop, clean or not. The clean stop counts
+those replies as part of "everything answered".
+
+**Red suite.** "No push on a red suite" wins. Discard the failed attempt
+and describe it in the `needs-human` Open list. The push-before-
+`needs-human` rule in protocol.md is met: every commit is already on the PR
+branch.
+
 **Stop.**
 
 - **Clean** (checks green, everything answered): post the `pr-ready`
@@ -309,7 +322,8 @@ them.
 
 **Re-proof.** At the stop, if fix commits touched features listed in
 `## Proof`, re-run Step B of `pre-pr-checks.md` for those features once,
-then Step B2 to republish their evidence. Update `## Proof` (including its
-`Checked at` line) in the same single PR-body edit that writes
-`## PR watch`. A failed or impossible re-run marks that entry "stale since
-`<sha>`".
+then Step B2 to republish their evidence. Update `## Proof` in the same
+single PR-body edit that writes `## PR watch`. `Checked at` is the PR head
+at re-proof. Untouched features keep their earlier evidence links, which
+stay valid because those features were not touched. A failed or impossible
+re-run marks that entry "stale since `<sha>`".
