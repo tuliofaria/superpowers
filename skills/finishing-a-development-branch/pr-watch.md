@@ -172,8 +172,8 @@ registers: that is pending, never green.
    report. If CodeRabbit has reviewed before and only the post-fix
    re-review is limited, do not re-trigger: condition 2 is met once its
    threads and outside-diff findings are handled.
-2. **Fix round.** This uses one of the 3 rounds; when they are spent,
-   stop and report.
+2. **Fix round.** This uses one of the 3 rounds (factory runs:
+   `limits.maxPrWatchRounds`); when they are spent, stop and report.
    - Gather the failing checks, pending threads, and unhandled
      outside-diff findings. Apply `superpowers:receiving-code-review` to
      each finding: verify it against the code, then mark it *accepted* or
@@ -317,8 +317,9 @@ branch.
 
 - **Clean** (checks green, everything answered): post the `pr-ready`
   comment on the issue.
-- **Otherwise:** post `needs-human` with the Open list, once every thread
-  is answered.
+- **Otherwise:** once every thread is answered, post the `needs-human`
+  comment with the Open list and add the `needs-human` label, as
+  protocol.md says.
 
 **Re-proof.** At the stop, if fix commits touched features listed in
 `## Proof`, re-run Step B of `pre-pr-checks.md` for those features once,

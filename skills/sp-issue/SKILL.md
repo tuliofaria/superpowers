@@ -44,13 +44,18 @@ detected stage.
    `gh api "repos/<owner>/factory/contents/factory.json?ref=<sha>" --jq .content | base64 -d`.
    The profile layer is the policy's `profiles[<profile>]`, where
    `<profile>` comes from the repo's `.superpowers.json`.
+   Then check this environment against the policy's `placement.never`
+   (T3: `t3_environment_read()` → `environmentId`). If it is listed, end
+   with `Needs human: <issue-url> — this environment is in placement.never`,
+   with no comment, no label and no push. If the harness cannot tell this
+   environment's id, go on.
 5. `git fetch origin`.
 6. Read the issue: body, labels, and every comment
    (`gh issue view <n> --repo <owner>/<repo> --json body,labels` and
    `gh api --paginate repos/<owner>/<repo>/issues/<n>/comments`). Human
-   comments after the latest factory comment (one that starts with
-   `<!-- sp-factory`) are answers to the last `needs-human`. They bind this
-   run, in every stage, **execute** and **watch** included.
+   comments (ones that do not start with `<!-- sp-factory`) created
+   after the latest `needs-human` comment are answers to it. They bind
+   this run, in every stage, **execute** and **watch** included.
 
 ## Read the state
 
@@ -74,19 +79,20 @@ Evaluate the rows top to bottom; the first match wins.
 |---|---|
 | An open PR from `factory/<n>-*` | **watch** (run pr-watch only) |
 | A valid approval on a `decomposition` comment and no `children` comment | **decompose** |
-| Human feedback after the latest `plan` or `decomposition` comment, and no valid approval | **revise** (with or without `awaiting-plan-approval`; a hand-back mid-gate lands here) |
+| A `plan` or `decomposition` comment exists, human feedback came after the latest one, and no valid approval | **revise** (with or without `awaiting-plan-approval`; a hand-back mid-gate lands here) |
 | `plan-approved` after the latest `plan` comment, but the approved SHA is no longer an ancestor of the branch head, or the spec or plan changed after it | `needs-human`: "the approval does not match the current plan" |
 | A valid approval on a `plan` comment | **execute** |
 | A `factory/<n>-*` branch exists with no `plan` and no `decomposition` comment (crash, or handed back from `needs-human`) | **continue**: read the whole issue thread, the human's answers included, and redo from the spec on that branch |
 | No `factory/<n>-*` branch and no `decomposition` comment | **new** |
-| Anything else (e.g. a gate still open with no feedback) | Nothing to do. End with `Needs human: <issue-url> — no actionable stage` |
+| Anything else (e.g. a gate still open with no feedback) | Nothing to do. Write nothing (no comment, no label) and end with `Needs human: <issue-url> — no actionable stage` |
 
 ## new and continue
 
 **continue, first:** if the branch already holds a committed spec and plan
 for this issue, do not redo them.
 - **`gates: async`:** post the `plan` comment for the branch head, add
-  `awaiting-plan-approval`, and end at the gate.
+  `awaiting-plan-approval`, remove `plan-approved` if present, and end at
+  the gate.
 - **`gates: auto`:** go to **execute**, which resumes from the first plan
   task the branch's commits do not cover.
 
@@ -110,13 +116,15 @@ Otherwise **continue** runs as **new** on the existing branch:
    - **Work that needs more than one PR** (different repos, or deliveries
      that must merge in order): write a decomposition instead of a spec.
      It lives in the `decomposition` comment, not on the branch. Post the
-     comment, add `awaiting-plan-approval`, and end. This applies under
-     `gates: async` and `gates: auto` alike.
+     comment, add `awaiting-plan-approval`, remove `plan-approved` if
+     present, and end. This applies under `gates: async` and `gates: auto`
+     alike.
 3. **Push.** Commit the spec and plan, then push the branch:
    `git push -u origin <branch>` (normal push).
 4. **Gate.**
    - **`gates: async`:** post the `plan` comment with the pushed head SHA,
-     add `awaiting-plan-approval`, and end.
+     add `awaiting-plan-approval`, remove `plan-approved` if present, and
+     end.
    - **`gates: auto`:** go on to **execute**.
 
 ## revise
@@ -129,7 +137,8 @@ Otherwise **continue** runs as **new** on the existing branch:
    pushed head SHA.
 3. **A decomposition:** post a new `decomposition` comment with the revised
    children.
-4. Add `awaiting-plan-approval` and end.
+4. Add `awaiting-plan-approval`, remove `plan-approved` if present, and
+   end.
 
 ## execute
 
@@ -159,8 +168,10 @@ Otherwise **continue** runs as **new** on the existing branch:
    ([pr-watch.md](../finishing-a-development-branch/pr-watch.md)) runs
    inside finishing when the resolved `watchPr` is `true`, once, with
    rounds capped by `limits.maxPrWatchRounds`. Its factory stop posts the
-   `pr-ready` comment, or stops for a human. With `watchPr: false` the run
-   ends after the PR opens.
+   `pr-ready` comment, or stops for a human. With `watchPr: false`, post
+   the `pr-ready` comment right after the PR opens, with `head` the PR's
+   head SHA, and end with the `PR` final line from
+   [protocol.md](../sp-factory/protocol.md#final-lines).
 
 ## watch
 
@@ -180,7 +191,9 @@ when protocol.md says so.
 
 1. If the work branch exists, commit what you have and push it (normal
    push). Work is never left only on a worker
-   ([protocol.md](../sp-factory/protocol.md#approval-validity)).
+   ([protocol.md](../sp-factory/protocol.md#approval-validity)). In
+   pr-watch, a failed attempt on a red suite is discarded instead, as its
+   red-suite rule says.
 2. Post the `needs-human` comment: the marker, the reason, the question or
    the Open list, and the hand-back sentence
    ([protocol.md](../sp-factory/protocol.md#hand-back)).
@@ -191,7 +204,8 @@ when protocol.md says so.
 
 - Comment: `gh issue comment <n> --repo <owner>/<repo> --body-file <file>`.
   It prints the comment URL. The body starts with the marker.
-- Label: `gh issue edit <n> --repo <owner>/<repo> --add-label <label>`.
+- Label: `gh issue edit <n> --repo <owner>/<repo> --add-label <label>`
+  (`--remove-label <label>` to remove one).
 
 Never merge, never force-push, never resolve others' threads.
 

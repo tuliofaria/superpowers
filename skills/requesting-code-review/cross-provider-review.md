@@ -57,7 +57,7 @@ command adds `-c model="<model>" -c model_reasoning_effort="<effort>"`
 and the Claude command adds `--model <model> --effort <effort>`. Without
 it, behavior is unchanged.
 
-## The loop (at most 2 rounds)
+## The loop (at most 2 rounds) (factory runs: `limits.maxReviewRounds`)
 
 1. **Round 1.** Run a round. Apply `superpowers:receiving-code-review` to
    every finding: verify it against the code, then mark it *accepted* or
@@ -67,9 +67,9 @@ it, behavior is unchanged.
    `fix: address cross-review findings`.
 3. **Round 2** — only if round 1 changed code. Run a round. Fix only
    findings that are Critical or Important *and* verified; run the suite;
-   commit with the same message. No round 3. A round-2 finding that
-   repeats one you rejected in round 1 stays rejected — do not
-   re-litigate it.
+   commit with the same message. No round 3 (factory runs: no round past
+   `limits.maxReviewRounds`). A round-2 finding that repeats one you
+   rejected in round 1 stays rejected — do not re-litigate it.
 4. Everything still unresolved is *open*.
 
 If the suite fails after a fix and you cannot make it pass, stop: no PR

@@ -10,14 +10,16 @@ The labels are `ai-ready`, `ai-in-progress`, `awaiting-plan-approval`, `plan-app
 
 | Event | Who | Labels |
 |---|---|---|
-| Claim | foreman | + `ai-in-progress`, + `ai-worker:<label>` |
-| Plan or decomposition posted | worker | + `awaiting-plan-approval` |
+| Claim | foreman | + `ai-in-progress`, + `ai-worker:<label>`, − any other `ai-worker:*` (a stale one left by a hand-back) |
+| Plan or decomposition posted | worker | + `awaiting-plan-approval`, − `plan-approved` |
 | Human approves | human | + `plan-approved` |
 | Resume or revision dispatched | foreman | − `awaiting-plan-approval`; `ai-worker:<label>` swapped if the worker changed |
-| Revision posted | worker | + `awaiting-plan-approval` |
+| Revision posted | worker | + `awaiting-plan-approval`, − `plan-approved` |
 | Blocked | worker | + `needs-human` (`ai-in-progress` stays) |
 | Hand back | human | − `needs-human`, − `ai-in-progress` (the issue keeps `ai-ready` and is claimed afresh) |
 | PR merged | GitHub | the issue closes through `Closes #<n>` |
+
+Posting a plan, a revised plan or a decomposition also removes `plan-approved` when the issue carries it, so your human partner can approve again.
 
 A PR closed without merging is left to your human partner.
 
@@ -39,10 +41,11 @@ Every comment the factory writes starts with a marker, so the factory can tell i
 | `<!-- sp-factory:pr-ready pr=<url> head=<sha> -->` | "PR ready for review." |
 | `<!-- sp-factory:needs-human -->` | The reason, the question or the Open list, and how to hand back. |
 | `<!-- sp-factory:status -->` | On the "Factory status" issue: one attention report. |
+| `<!-- sp-factory:fleet -->` | On the "Factory status" issue: one sp-worker-check report of failed checks. |
 
 ## Approval validity
 
-`plan-approved` is valid when the latest `labeled` event for it (from `GET /repos/{o}/{r}/issues/{n}/events`) comes after the latest `plan` or `decomposition` comment. For a plan, two more conditions apply:
+`plan-approved` is valid when the issue carries it now and the latest `labeled` event for it (from `GET /repos/{o}/{r}/issues/{n}/events`) comes after the latest `plan` or `decomposition` comment. For a plan, two more conditions apply:
 
 - the comment's `sha` is an ancestor of the branch head;
 - the spec and plan files are unchanged between that `sha` and the head (`git diff --quiet <sha> <head> -- docs/superpowers/specs docs/superpowers/plans`).
@@ -54,6 +57,8 @@ Execution commits on top of an approved plan keep the approval. If the spec or p
 ## Human feedback
 
 Feedback is any comment created after the latest `plan` or `decomposition` comment that does not start with `<!-- sp-factory`.
+
+An issue with no `plan` and no `decomposition` comment has no feedback, so it is never a revision. Its human comments are only answers to the latest `needs-human`.
 
 Feedback after the latest `plan` or `decomposition` comment makes the next run a revision, whether or not the issue carries `awaiting-plan-approval`. A hand-back in the middle of a gate is a revision too.
 

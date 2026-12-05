@@ -59,6 +59,8 @@ gh repo clone <owner>/<repo> "$tmp"
 
 Run every later command in `$tmp`. Check the ignore rule now, so a stop wastes no work: run `git check-ignore -v .superpowers.json` in `$tmp`. If a rule ignores `.superpowers.json`, warn your human partner, run `rm -rf "$tmp"` and stop. The file must be committed.
 
+Check the onboarding branch now too: `git ls-remote --exit-code --heads origin factory/onboard` in `$tmp`. If `factory/onboard` already exists on the remote, stop and ask your human partner. Never force-push over it. Otherwise create the branch, once: `git switch -c factory/onboard origin/<default-branch>`. Every later step works on it.
+
 ## Step 3: Profile
 
 Suggest a profile from the clone's contents:
@@ -95,7 +97,7 @@ If `verify` is not `true` for the profile, skip this step.
 
 ## Step 6: Config
 
-Write `.superpowers.json` at the root of `$tmp`, on the onboarding branch (Step 7). Create that branch first. Keep every other key already there. If the file exists but is not valid JSON, show it and ask "Replace this with config?" On no, run `rm -rf "$tmp"` and stop.
+Write `.superpowers.json` at the root of `$tmp`, on the `factory/onboard` branch created after the clone. Keep every other key already there. If the file exists but is not valid JSON, show it and ask "Replace this with config?" On no, run `rm -rf "$tmp"` and stop.
 
 Set:
 
@@ -111,12 +113,11 @@ Write pretty-printed JSON with a trailing newline.
 
 Show your human partner the diff and ask: "Open the onboarding PR?" Default: yes.
 
-1. In `$tmp`, create the `factory/onboard` branch from `origin/<default-branch>`. If that branch already exists on the remote, stop and ask. Never force-push over it.
-2. Commit `.superpowers.json`, plus the verify skill files if Step 5 created them. Message: `chore: onboard to the AI software factory`.
-3. Push `factory/onboard`. Push nothing else.
-4. Open the PR against the repo's default branch (`gh pr create --base <default-branch> --head factory/onboard`). The body lists the profile, `requires`, the test result and the verify skill.
+1. In `$tmp`, on `factory/onboard`, commit `.superpowers.json`, plus the verify skill files if Step 5 created them. Message: `chore: onboard to the AI software factory`.
+2. Push `factory/onboard`. Push nothing else.
+3. Open the PR against the repo's default branch (`gh pr create --base <default-branch> --head factory/onboard`). The body lists the profile, `requires`, the test result and the verify skill.
 
-5. Run `rm -rf "$tmp"`.
+4. Run `rm -rf "$tmp"`.
 
 The factory sees the repo once your human partner merges the PR. Onboarding never merges.
 

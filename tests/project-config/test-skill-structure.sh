@@ -300,6 +300,10 @@ require_text "$F" "git diff --quiet <sha> <head> -- docs/superpowers/specs docs/
 require_text "$F" "pushes the branch"
 require_text "$F" "existing sub-issues"
 forbid_text "$F" "must also equal"
+require_text "$F" "<!-- sp-factory:fleet -->"
+require_text "$F" "removes \`plan-approved\`"
+require_text "$F" "the issue carries it now"
+require_text "$F" "has no feedback"
 
 # --- sp-issue ---
 F="skills/sp-issue/SKILL.md"
@@ -334,7 +338,12 @@ require_text "$F" "models.build"
 require_text "$F" "Answer every thread first"
 require_text "skills/sp-issue/SKILL.md" "no \`plan\` and no \`decomposition\` comment"
 require_text "skills/sp-issue/SKILL.md" "--head <branch>"
-require_text "skills/sp-issue/SKILL.md" "after the latest factory comment"
+require_text "skills/sp-issue/SKILL.md" "after the latest \`needs-human\` comment"
+forbid_text "skills/sp-issue/SKILL.md" "after the latest factory comment"
+require_text "skills/sp-issue/SKILL.md" "placement.never"
+require_text "skills/sp-issue/SKILL.md" "Needs human: <issue-url> — this environment is in placement.never"
+require_text "skills/sp-issue/SKILL.md" "t3_environment_read"
+require_text "skills/sp-issue/SKILL.md" "remove \`plan-approved\`"
 require_text "skills/sp-issue/unattended.md" "more than one \`verify-*\` skill"
 require_text "skills/sp-issue/unattended.md" "Never offered"
 
@@ -367,6 +376,9 @@ for t in "## Preflight" "## Full check" "## Foreman host" "## Guided link" "## A
 require_text "skills/sp-factory/SKILL.md" "../sp-worker-check/SKILL.md#preflight"
 for t in "placement.never" "skipped (never)" "no factory home project" "delegate_task" "t3_thread_launch"; do
     require_text "$F" "$t"; done
+require_text "$F" "<!-- sp-factory:fleet -->"
+forbid_text "$F" "<!-- sp-factory:status -->"
+forbid_text "$F" "id49-auto"
 
 # --- sp-factory-onboard ---
 F="skills/sp-factory-onboard/SKILL.md"

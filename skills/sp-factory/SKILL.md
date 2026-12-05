@@ -84,10 +84,12 @@ Then check, in this order:
 
 1. This environment is in `placement.never`: stop, even with `--dry-run`.
    Write nothing.
-2. This environment is not the `workers[]` entry with `foreman: true`, and
+2. Not exactly one `workers[]` entry has `foreman: true`: stop and report
+   why.
+3. This environment is not the `workers[]` entry with `foreman: true`, and
    this is not `--dry-run`: stop.
-3. `version` is not `1`, or `placement.whenNoWorker` is not `"wait"`:
-   stop and report why.
+4. `version` is not `1`, `placement.whenNoWorker` is not `"wait"`, or the
+   policy has no `limits` or no `models.spec`: stop and report why.
 
 ### 3. Fleet preflight
 
@@ -219,7 +221,9 @@ Find the repo's project on the chosen worker:
   1. Create `ai-worker:<label>` if the repo lacks it:
      `gh label create "ai-worker:<label>" --repo <owner>/<repo>` (an
      "already exists" error is fine).
-  2. `gh issue edit <n> --repo <owner>/<repo> --add-label ai-in-progress --add-label "ai-worker:<label>"`.
+  2. `gh issue edit <n> --repo <owner>/<repo> --add-label ai-in-progress --add-label "ai-worker:<label>"`,
+     plus `--remove-label "<old>"` for every other `ai-worker:*` label the
+     issue carries (a stale one left by a hand-back).
   3. Post the `claim` comment:
      `gh issue comment <n> --repo <owner>/<repo> --body-file <file>`, the
      body starting with `<!-- sp-factory:claim worker=<label> policy=<sha> -->`.
@@ -325,6 +329,10 @@ there is something to act on:
 
 Skip the comment when its list is the same as the latest `status`
 comment's. Never with `--dry-run`.
+
+Freshness and this dedupe compare only `status` comments. The `fleet`
+comments (`<!-- sp-factory:fleet -->`) that sp-worker-check posts on the
+same issue are ignored here.
 
 **Overlapping runs:** the schedule interval must exceed a run's duration.
 The re-read before the claim prevents double claims. There is no lock.

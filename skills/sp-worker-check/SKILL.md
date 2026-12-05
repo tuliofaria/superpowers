@@ -17,7 +17,7 @@ that invoked this skill.
 - `--preflight` (optional): run only [Preflight](#preflight). No full check.
 
 This skill is read-only. It never edits policy and never merges. It
-writes only two things: the `status` comment on the "Factory status" issue
+writes only two things: the `fleet` comment on the "Factory status" issue
 (when run on a schedule) and the `t3_environment_link` of the
 [Guided link](#guided-link).
 
@@ -39,8 +39,8 @@ No check ever dispatches to an env listed in `placement.never`.
 
 Each worker has the project `<projectRoot>/factory`, a clone of the policy
 repo, registered in your harness. Read-only checks are dispatched there, and
-the scheduled tasks on `id49-auto` run there. A worker's factory root is the
-parent directory of its home project.
+the scheduled tasks on the foreman host (the `foreman: true` worker) run
+there. A worker's factory root is the parent directory of its home project.
 
 ## Preflight
 
@@ -63,8 +63,8 @@ its Preflight reason and gets no full check.
 **Where it runs.**
 
 - The worker is the current environment: run the checks inline in this
-  thread. This is the case when the check is scheduled on `id49-auto` in
-  its home project.
+  thread. This is the case when the check is scheduled on the foreman
+  host in its home project.
 - Any other worker: one read-only `delegate_task` with an explicit
   `target.environmentId`, to the worker's home project (async; it wakes
   this thread on completion). If it is refused, fall back to one read-only
@@ -116,9 +116,9 @@ it is not linked.
 A table, one row per worker, one column per check, then the reason for
 every FAIL. Envs in `placement.never` are listed as "skipped (never)".
 
-When run on a schedule, any FAIL becomes a `status` comment on the
-"Factory status" issue, starting with `<!-- sp-factory:status -->`. No FAIL,
-no comment.
+When run on a schedule, any FAIL becomes a `fleet` comment on the
+"Factory status" issue, starting with `<!-- sp-factory:fleet -->`
+([protocol.md](../sp-factory/protocol.md#markers)). No FAIL, no comment.
 
 ## Adapter: T3
 

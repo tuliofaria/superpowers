@@ -105,9 +105,8 @@ Outside factory runs, skip this step: evidence stays local and is never
 committed. A factory run is finishing invoked by `sp-issue`. It carries the
 issue (which gives `<repo>` and `<n>`) and the pinned policy
 (`policy=<owner>/factory@<sha>`). Read `evidence.repo` from that pinned
-policy, as `project-config.md` describes under "Factory runs". Run this step
-only on the pass that goes on to Step D, so the evidence matches the commit
-named in `Checked at`.
+policy's `factory.json`. Run this step only on the pass that goes on to
+Step D, so the evidence matches the commit named in `Checked at`.
 
 No `evidence.repo` in the policy: skip publishing. Proof still shows the
 `Checked at` line and the results, and says
