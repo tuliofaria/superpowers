@@ -226,3 +226,9 @@ Never merge, never force-push, never resolve others' threads.
 End with exactly one final line from protocol.md
 ([Final lines](../sp-factory/protocol.md#final-lines)). A turn that ends to
 wait for a PR wake ends with the `PR` line, with the checks as they stand.
+
+When the final line is `Plan posted`, `Decomposition posted` or
+`Children created`, settle this thread first
+([protocol.md, Threads](../sp-factory/protocol.md#threads)). On T3:
+`t3_thread_organize(action: "settle")` with no `threadId`; it applies at
+the end of the turn. Never settle on `Needs human` or `PR`.

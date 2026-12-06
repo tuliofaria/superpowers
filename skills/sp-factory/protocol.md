@@ -116,6 +116,15 @@ After a valid approval of a `decomposition` comment (a skip approval included), 
 
 The parent keeps `ai-in-progress`, has no PR of its own, and is closed by your human partner.
 
+## Threads
+
+A run's thread stays in your human partner's active list only while it needs them. Settling a thread takes it off that list, and its history and search stay. The factory never archives or deletes a thread.
+
+- **Worker.** A run that ends with `Plan posted`, `Decomposition posted` or `Children created` settles its own thread: the next step happens on GitHub. A run that ends with `Needs human` keeps its thread active. A run that ends with `PR` keeps it too, and the harness settles it when the linked PR merges.
+- **Foreman.** After it dispatches a run for an issue (a claim, a resume or a revision), it settles every earlier thread of that issue on every worker it read: titled exactly `factory: <owner>/<repo>#<n>`, not running, not the run it just launched. This covers a `needs-human` thread after its hand-back and a gate thread whose run moved on.
+
+A harness without settling skips this section. A settle that fails is reported and never blocks a run or a dispatch.
+
 ## Final lines
 
 A worker's last message is exactly one of these lines.

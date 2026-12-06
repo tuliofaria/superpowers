@@ -906,3 +906,16 @@ The second condition and the live-run check cover runs Tulio continued in
 their own thread after approving (pipes-bot#103, motobay#371). Their gate
 comment is newer than the claim, but the work moved on, so they are not
 resumed again. `awaiting-plan-approval` stays as a signal for humans.
+
+## Amendment: settle finished threads (2026-12-06)
+
+Every resume, revision and hand-back starts a new thread with the same
+title, and a thread that stops at a gate never settles. Tulio's active
+list would fill with threads that need nothing from him.
+
+protocol.md gains `## Threads`. The worker settles its own thread when
+it ends with `Plan posted`, `Decomposition posted` or `Children created`,
+and never on `Needs human` or `PR`. A PR thread settles when its linked PR
+merges. After each dispatch, the foreman settles every earlier thread of
+that issue: exact title, not running, on every worker it read. Nothing is
+archived or deleted, and a failed settle never blocks a run.

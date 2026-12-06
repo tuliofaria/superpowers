@@ -279,6 +279,13 @@ Post a `needs-human` comment, with the reason and the hand-back sentence
 ([protocol.md](protocol.md#hand-back)), only if the undo itself fails. The
 slot stays free.
 
+After a successful dispatch, settle the issue's earlier threads
+([protocol.md, Threads](protocol.md#threads)): on every worker whose
+thread list was read in Step 3, each thread titled exactly
+`factory: <owner>/<repo>#<n>` that is not running and is not the run just
+launched. A failed settle goes in the report and changes nothing else.
+With `--dry-run`, report what would be settled.
+
 ### 9. No waiting
 
 The foreman does not track workers after the launch. A worker's outcome is
@@ -362,6 +369,7 @@ of a paged list (`cursor`).
 | 3. Factory root | `t3_project_list(environmentId)` → the project with `repositoryIdentity.canonicalKey == "github.com/<owner>/factory"`. `<root>` is the parent directory of its `workspaceRoot`. |
 | 6. Project | `t3_project_list(environmentId)` → keep `repositoryIdentity.canonicalKey == "github.com/<owner>/<repo>"`, then the one whose `workspaceRoot` is `<root>/<repo>`. None: `t3_project_clone(environmentId, repository: "<owner>/<repo>", destinationPath: "<root>/<repo>")`, then `t3_project_create(environmentId, title: "<repo>", workspaceRoot: "<root>/<repo>")`. |
 | 8. Dispatch | `t3_thread_launch` (below). |
+| 8. Settle earlier threads | `t3_thread_list(environmentId, allProjects: true, titleContains: "factory: <owner>/<repo>#<n>", settled: false)`. Keep exact title matches only (`#38` must not match `#384`), drop threads whose status is preparing, queued, starting, running or waiting, and drop the new `threadId`. Then `t3_thread_organize(environmentId, threadId, action: "settle")` for each. |
 
 **Dispatch:** `t3_thread_launch` with:
 
