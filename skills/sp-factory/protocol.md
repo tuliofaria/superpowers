@@ -4,7 +4,9 @@ The GitHub-side protocol of the factory. The foreman ([SKILL.md](SKILL.md)) and 
 
 ## Labels
 
-The labels are `ai-ready`, `ai-in-progress`, `awaiting-plan-approval`, `plan-approved` and `needs-human`. The foreman also creates `ai-worker:<label>` on demand.
+The labels are `ai-ready`, `ai-in-progress`, `awaiting-plan-approval`, `plan-approved`, `plan-gate:skip` and `needs-human`. The foreman also creates `ai-worker:<label>` on demand.
+
+`plan-gate:skip` is set by your human partner, never by the worker on its own judgment. The worker only copies it to the children of a decomposition that ran under it ([Gate skip](#gate-skip)).
 
 `ai-in-progress` means "the factory owns this issue". That covers a run, an open plan gate, a decomposition in progress, and an open PR. It stays until the issue closes, so the issue never returns to the backlog on its own. Capacity is not read from labels.
 
@@ -12,6 +14,7 @@ The labels are `ai-ready`, `ai-in-progress`, `awaiting-plan-approval`, `plan-app
 |---|---|---|
 | Claim | foreman | + `ai-in-progress`, + `ai-worker:<label>`, − any other `ai-worker:*` (a stale one left by a hand-back) |
 | Plan or decomposition posted | worker | + `awaiting-plan-approval`, − `plan-approved` |
+| Plan or decomposition posted under a taken gate skip | worker | none (the run goes on) |
 | Human approves | human | + `plan-approved` |
 | Resume or revision dispatched | foreman | − `awaiting-plan-approval`; `ai-worker:<label>` swapped if the worker changed |
 | Revision posted | worker | + `awaiting-plan-approval`, − `plan-approved` |
@@ -35,9 +38,10 @@ Every comment the factory writes starts with a marker, so the factory can tell i
 | Marker | Comment |
 |---|---|
 | `<!-- sp-factory:claim worker=<label> policy=<sha> -->` | "Claimed by `<label>`." |
-| `<!-- sp-factory:plan sha=<branch-head-sha> -->` | The plan, with **Assumptions** and **Needs attention** sections and a link to the branch. If it exceeds GitHub's comment limit, a summary with links to the spec and plan files at that SHA. |
-| `<!-- sp-factory:decomposition -->` | One line per child: repo, scope, order. Plus **Assumptions** and **Needs attention**. |
+| `<!-- sp-factory:plan sha=<branch-head-sha> -->`, or `<!-- sp-factory:plan sha=<branch-head-sha> gate=skip -->` under a taken gate skip | The plan, with **Assumptions** and **Needs attention** sections and a link to the branch. If it exceeds GitHub's comment limit, a summary with links to the spec and plan files at that SHA. |
+| `<!-- sp-factory:decomposition -->`, or `<!-- sp-factory:decomposition gate=skip -->` under a taken gate skip | One line per child: repo, scope, order. Plus **Assumptions** and **Needs attention**. |
 | `<!-- sp-factory:children -->` | Links to the created child issues. |
+| `<!-- sp-factory:child parent=<parent-issue-url> -->` | Not a comment: the first line of a child issue's body. |
 | `<!-- sp-factory:pr-ready pr=<url> head=<sha> -->` | "PR ready for review." |
 | `<!-- sp-factory:needs-human -->` | The reason, the question or the Open list, and how to hand back. |
 | `<!-- sp-factory:status -->` | On the "Factory status" issue: one attention report. |
@@ -49,6 +53,8 @@ Every comment the factory writes starts with a marker, so the factory can tell i
 
 - the comment's `sha` is an ancestor of the branch head;
 - the spec and plan files are unchanged between that `sha` and the head (`git diff --quiet <sha> <head> -- docs/superpowers/specs docs/superpowers/plans`).
+
+A **skip approval** is valid when the latest `plan` or `decomposition` comment carries `gate=skip`, the issue carries `plan-gate:skip` now, and no human feedback came after that comment ([Human feedback](#human-feedback)). For a plan, the same two SHA conditions apply. A valid skip approval is a valid approval everywhere in this protocol and in sp-issue.
 
 Execution commits on top of an approved plan keep the approval. If the spec or plan changed after the approved SHA, the worker sets `needs-human` with the reason "the approval does not match the current plan".
 
@@ -62,13 +68,33 @@ An issue with no `plan` and no `decomposition` comment has no feedback, so it is
 
 Feedback after the latest `plan` or `decomposition` comment makes the next run a revision, whether or not the issue carries `awaiting-plan-approval`. A hand-back in the middle of a gate is a revision too.
 
+## Gate skip
+
+Skip is **in effect** for a run when the issue carries `plan-gate:skip` and the resolved `allowGateSkip` is `true`. It is then **taken**, unless a trigger holds. A trigger sends the run through the normal gate, and the `plan` or `decomposition` comment lists "plan-gate:skip ignored: <trigger>" under **Needs attention**.
+
+Triggers:
+
+- the plan, or for a decomposition any child's scope, touches a migration, auth or permissions, payments or billing, infra or deploy, CI config, or secrets, or it deletes data;
+- the plan's files (the union of every task's file list) number more than `limits.gateSkipMaxFiles`;
+- a decomposition has more than `limits.maxAutoChildren` children;
+- a decomposition of an issue whose body starts with the `child` marker (no nested decomposition without a human);
+- a revision: once your human partner has given feedback, the revised plan or decomposition waits.
+
+A taken skip:
+
+- **Plan** (`gates: async`): post the `plan` comment with `gate=skip`, add no label, and execute in the same run. Under `gates: auto` the plan never waits, so skip changes nothing for plans there.
+- **Decomposition** (either `gates`): post the `decomposition` comment with `gate=skip`, add no label, and decompose in the same run.
+
+The PR review still happens. The factory never merges.
+
 ## Decomposition
 
-After a valid approval of a `decomposition` comment, the worker:
+After a valid approval of a `decomposition` comment (a skip approval included), the worker:
 
 1. Lists the parent's existing sub-issues first. A child whose title is already among the existing sub-issues is not created again, so an interrupted decomposition can be re-run. Then it creates each missing child in its repo, in order. Each child gets:
-   - a body with the scope from the decomposition and a link to the parent;
-   - the `ai-ready` label. Scope approval is inherited from the parent's approval.
+   - a body whose first line is the `child` marker, then the scope from the decomposition and a link to the parent;
+   - the `ai-ready` label. Scope approval is inherited from the parent's approval;
+   - `plan-gate:skip` too, when the `decomposition` comment carries `gate=skip`. Create the label in the child's repo first if it lacks it (`gh label create plan-gate:skip --repo <owner>/<repo> --color bfdadc --description "Factory: low risk, clear scope; skip plan approval (PR review still applies)"`; an "already exists" error is fine). Whether it takes effect is decided by the child's own repo config, in the child's own run.
 
    If a child's repo is missing `"factory": true`, create that child without `ai-ready`. Then set `needs-human` on the parent, naming the repo to onboard.
 2. Adds each child as a sub-issue of the parent: `POST /repos/{o}/{r}/issues/{n}/sub_issues`.

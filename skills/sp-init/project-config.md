@@ -28,14 +28,15 @@ files, all with the same flat shape:
 | `profile` | a profile name from the org policy | none | project | Selects the profile layer in factory runs. |
 | `requires` | array of worker tags | `[]` | project | Tags a worker must have to take this repo's issues. |
 | `gates` | `"async"` \| `"auto"` | `"async"` | all | Plan gate in factory runs. No effect elsewhere. |
+| `allowGateSkip` | `true` \| `false` | `false` | all | `true`: an issue carrying `plan-gate:skip` skips the plan and decomposition gates in factory runs — see [protocol.md](../sp-factory/protocol.md#gate-skip). No effect elsewhere. |
 | `models` | `{spec, build, review}`, each `{provider, model, effort}` | none | org, project | Models per role in factory runs. Merged per role. |
-| `limits` | `maxParallel`, `maxPerRepo`, `maxReviewRounds`, `maxPrWatchRounds` | 4, 1, 2, 3 | org only | A repo cannot raise org limits. |
+| `limits` | `maxParallel`, `maxPerRepo`, `maxReviewRounds`, `maxPrWatchRounds`, `maxAutoChildren`, `gateSkipMaxFiles` | 4, 1, 2, 3, 3, 15 | org only | A repo cannot raise org limits. |
 
 Unknown keys are ignored. An unknown value for a known key means that
 key's default.
 
-Interactive precedence is unchanged. `profile`, `gates` and `models` have
-no effect outside factory runs.
+Interactive precedence is unchanged. `profile`, `gates`, `allowGateSkip` and
+`models` have no effect outside factory runs.
 
 ## Files
 
@@ -79,7 +80,7 @@ The local layer is ignored in factory runs.
 | Layer | Contents |
 |---|---|
 | project | The repo's `.superpowers.json`. |
-| profile | `policy.profiles[<profile>]`: `gates`, `finish`, `execution`, `crossReview`, `blastRadius`, `verify`, `watchPr`. |
+| profile | `policy.profiles[<profile>]`: `gates`, `allowGateSkip`, `finish`, `execution`, `crossReview`, `blastRadius`, `verify`, `watchPr`. |
 | org | The policy's `models` and `limits`. |
 
 - `models` is merged per role: a project `models.review` replaces the org's

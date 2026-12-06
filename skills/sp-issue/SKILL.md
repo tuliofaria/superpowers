@@ -69,7 +69,11 @@ detected stage.
   feedback after them
   ([protocol.md](../sp-factory/protocol.md#human-feedback)).
 - **Approval:** valid or not, by
-  [protocol.md](../sp-factory/protocol.md#approval-validity).
+  [protocol.md](../sp-factory/protocol.md#approval-validity). A skip
+  approval counts.
+- **Gate skip:** in effect or not, by
+  [protocol.md](../sp-factory/protocol.md#gate-skip): the issue carries
+  `plan-gate:skip` and the resolved `allowGateSkip` is `true`.
 
 ## Stage detection
 
@@ -80,7 +84,7 @@ Evaluate the rows top to bottom; the first match wins.
 | An open PR from `factory/<n>-*` | **watch** (run pr-watch only) |
 | A valid approval on a `decomposition` comment and no `children` comment | **decompose** |
 | A `plan` or `decomposition` comment exists, human feedback came after the latest one, and no valid approval | **revise** (with or without `awaiting-plan-approval`; a hand-back mid-gate lands here) |
-| `plan-approved` after the latest `plan` comment, but the approved SHA is no longer an ancestor of the branch head, or the spec or plan changed after it | `needs-human`: "the approval does not match the current plan" |
+| `plan-approved` or a skip approval on the latest `plan` comment, but the approved SHA is no longer an ancestor of the branch head, or the spec or plan changed after it | `needs-human`: "the approval does not match the current plan" |
 | A valid approval on a `plan` comment | **execute** |
 | A `factory/<n>-*` branch exists with no `plan` and no `decomposition` comment (crash, or handed back from `needs-human`) | **continue**: read the whole issue thread, the human's answers included, and redo from the spec on that branch |
 | No `factory/<n>-*` branch and no `decomposition` comment | **new** |
@@ -90,9 +94,11 @@ Evaluate the rows top to bottom; the first match wins.
 
 **continue, first:** if the branch already holds a committed spec and plan
 for this issue, do not redo them.
-- **`gates: async`:** post the `plan` comment for the branch head, add
-  `awaiting-plan-approval`, remove `plan-approved` if present, and end at
-  the gate.
+- **`gates: async`:** if a gate skip is in effect and no trigger holds
+  for that plan, post the `plan` comment with `gate=skip` for the branch
+  head and go to **execute**. Otherwise post the `plan` comment for the
+  branch head, add `awaiting-plan-approval`, remove `plan-approved` if
+  present, and end at the gate.
 - **`gates: auto`:** go to **execute**, which resumes from the first plan
   task the branch's commits do not cover.
 
@@ -115,16 +121,21 @@ Otherwise **continue** runs as **new** on the existing branch:
      comment (see "Stop for a human"). No PR.
    - **Work that needs more than one PR** (different repos, or deliveries
      that must merge in order): write a decomposition instead of a spec.
-     It lives in the `decomposition` comment, not on the branch. Post the
-     comment, add `awaiting-plan-approval`, remove `plan-approved` if
-     present, and end. This applies under `gates: async` and `gates: auto`
-     alike.
+     It lives in the `decomposition` comment, not on the branch. This
+     applies under `gates: async` and `gates: auto` alike:
+     - gate skip in effect and no trigger holds: post the comment with
+       `gate=skip` and go to **decompose**;
+     - otherwise: post the comment, add `awaiting-plan-approval`, remove
+       `plan-approved` if present, and end.
 3. **Push.** Commit the spec and plan, then push the branch:
    `git push -u origin <branch>` (normal push).
 4. **Gate.**
-   - **`gates: async`:** post the `plan` comment with the pushed head SHA,
-     add `awaiting-plan-approval`, remove `plan-approved` if present, and
-     end.
+   - **`gates: async`, gate skip in effect, no trigger:** post the `plan`
+     comment with the pushed head SHA and `gate=skip`, and go on to
+     **execute**.
+   - **`gates: async`, otherwise:** post the `plan` comment with the
+     pushed head SHA, add `awaiting-plan-approval`, remove `plan-approved`
+     if present, and end. A trigger is named under **Needs attention**.
    - **`gates: auto`:** go on to **execute**.
 
 ## revise
@@ -138,7 +149,8 @@ Otherwise **continue** runs as **new** on the existing branch:
 3. **A decomposition:** post a new `decomposition` comment with the revised
    children.
 4. Add `awaiting-plan-approval`, remove `plan-approved` if present, and
-   end.
+   end. A revision always waits, even under a gate skip: the new comment
+   never carries `gate=skip`.
 
 ## execute
 

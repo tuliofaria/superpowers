@@ -15,7 +15,7 @@ answers it instead of your human partner.
 |---|---|
 | Brainstorming: clarifying questions | The issue is the brief. A gap with a reasonable default becomes a written assumption. Product-changing ambiguity → `needs-human` with the question. |
 | Brainstorming: design and spec approval | Granted by `ai-ready`. Write the spec and go on. |
-| Writing-plans: plan approval | `gates: async` → post and stop. `gates: auto` → go on. Decompositions always stop. |
+| Writing-plans: plan approval | `gates: async` → post and stop. `gates: auto` → go on. Decompositions stop. A taken gate skip ([protocol.md](../sp-factory/protocol.md#gate-skip)) → post with `gate=skip` and go on, for plans and decompositions alike. |
 | Writing-plans: execution method | The resolved `execution`; `ask` resolves to `subagent` when a subagent tool exists, else `native`. |
 | Brainstorming: visual companion offer | Never offered. |
 | SDD: implementer BLOCKED / NEEDS_CONTEXT | Two attempts, then `needs-human`. |
@@ -31,15 +31,15 @@ answers it instead of your human partner.
 ## When to stop for a human
 
 `needs-human` is for what no human checkpoint catches in time, or for work
-that cannot continue. The checkpoints are plan approval (`gates: async`)
-and PR review (always; the factory never merges). Everything else: decide,
+that cannot continue. The checkpoints are plan approval (`gates: async`,
+unless a gate skip is taken) and PR review (always; the factory never merges). Everything else: decide,
 record it, and let the next checkpoint catch it.
 
 | Situation | `gates: async` (app) | `gates: auto` (site, docs) |
 |---|---|---|
 | A gap with a reasonable default | Assume. List it under **Assumptions** in the plan. | Assume. List it under **Assumptions** in the PR body. |
 | Product-changing ambiguity (two readings give different products; a business rule, price, legal text, or data deletion) | `needs-human` with the question | `needs-human` with the question |
-| Migration | Allowed if the plan lists it under **Needs attention**. Approving the plan approves the migration. | `needs-human` |
+| Migration | Allowed if the plan lists it under **Needs attention**. Approving the plan approves the migration. A migration is a gate-skip trigger, so the plan waits even under `plan-gate:skip`. | `needs-human` |
 | Secrets (create, rotate, read production env) | `needs-human` | `needs-human` |
 | Two failed attempts (BLOCKED, red suite, rejected push) | `needs-human` | `needs-human` |
 | No verify skill, environment problem, cross-review failed | Go on; record "not run — reason" in the PR | Same |
