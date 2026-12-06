@@ -15,7 +15,7 @@ The labels are `ai-ready`, `ai-in-progress`, `awaiting-plan-approval`, `plan-app
 | Claim | foreman | + `ai-in-progress`, + `ai-worker:<label>`, − any other `ai-worker:*` (a stale one left by a hand-back) |
 | Plan or decomposition posted | worker | + `awaiting-plan-approval`, − `plan-approved` |
 | Plan or decomposition posted under a taken gate skip | worker | none (the run goes on) |
-| Human approves | human | + `plan-approved` |
+| Human approves | human | + `plan-approved` (removing `awaiting-plan-approval` too is fine) |
 | Resume or revision dispatched | foreman | − `awaiting-plan-approval`; `ai-worker:<label>` swapped if the worker changed |
 | Revision posted | worker | + `awaiting-plan-approval`, − `plan-approved` |
 | Blocked | worker | + `needs-human` (`ai-in-progress` stays) |
@@ -23,6 +23,8 @@ The labels are `ai-ready`, `ai-in-progress`, `awaiting-plan-approval`, `plan-app
 | PR merged | GitHub | the issue closes through `Closes #<n>` |
 
 Posting a plan, a revised plan or a decomposition also removes `plan-approved` when the issue carries it, so your human partner can approve again.
+
+`awaiting-plan-approval` is a signal for humans. The foreman never relies on it: whether a gate is waiting comes from the markers ([Open gate](#open-gate)).
 
 A PR closed without merging is left to your human partner.
 
@@ -46,6 +48,17 @@ Every comment the factory writes starts with a marker, so the factory can tell i
 | `<!-- sp-factory:needs-human -->` | The reason, the question or the Open list, and how to hand back. |
 | `<!-- sp-factory:status -->` | On the "Factory status" issue: one attention report. |
 | `<!-- sp-factory:fleet -->` | On the "Factory status" issue: one sp-worker-check report of failed checks. |
+
+## Open gate
+
+A gate is **open** when both hold:
+
+- the latest `plan` or `decomposition` comment without `gate=skip` was created after the latest `claim` comment;
+- the work has not moved since that comment: for a plan, the work branch head is still the comment's `sha`; for a decomposition, no `children` comment came after it.
+
+The worker posts its plan after the claim that dispatched it, and the foreman posts a new `claim` for every resume or revision, so the dispatch closes the gate. Your human partner may also continue a run in its own thread after approving. The work then moves (a push, a `children` comment), and that closes the gate too.
+
+Labels do not decide it. Your human partner may approve by adding `plan-approved` alone, or by swapping `awaiting-plan-approval` for it.
 
 ## Approval validity
 

@@ -129,14 +129,24 @@ gh search issues --owner <owner> --label ai-in-progress --state open \
   -- -label:needs-human
 ```
 
-For each one with `awaiting-plan-approval`, read its comments
+For each one, read its comments
 (`gh api --paginate repos/<owner>/<repo>/issues/<n>/comments`) and its
 events (`gh api --paginate repos/<owner>/<repo>/issues/<n>/events`). Find
-the latest `plan` and `decomposition` comments by their markers.
+the latest `claim`, `plan`, `decomposition` and `children` comments by
+their markers, read the work branch head
+(`gh api "repos/<owner>/<repo>/git/matching-refs/heads/factory/<n>-"`),
+and decide whether its gate is open
+([protocol.md](protocol.md#open-gate)). Labels do not decide it: an issue
+whose `awaiting-plan-approval` was swapped for `plan-approved` still has an
+open gate.
+
+An issue with a live run titled `factory: <owner>/<repo>#<n>` is never
+resumed or revised. Its run is still going, often because your human
+partner continued it in its thread.
 
 Three queues, in priority order:
 
-1. **Resume:** `awaiting-plan-approval` and `plan-approved`, with a valid
+1. **Resume:** an open gate and `plan-approved`, with a valid
    approval ([protocol.md](protocol.md#approval-validity)). The foreman has
    no checkout, so it checks a plan's two SHA conditions on GitHub:
    - the work branch: `gh api "repos/<owner>/<repo>/git/matching-refs/heads/factory/<n>-"`;
@@ -148,7 +158,7 @@ Three queues, in priority order:
      cannot prove the spec and plan unchanged: it dispatches the resume
      anyway, and sp-issue's own `git diff` check decides (a mismatch there
      goes to `needs-human`).
-2. **Revision:** `awaiting-plan-approval`, no valid approval, and human
+2. **Revision:** an open gate, no valid approval, and human
    feedback after the latest `plan` or `decomposition` comment
    ([protocol.md](protocol.md#human-feedback)).
 3. **Backlog:**
@@ -227,11 +237,12 @@ Find the repo's project on the chosen worker:
   3. Post the `claim` comment:
      `gh issue comment <n> --repo <owner>/<repo> --body-file <file>`, the
      body starting with `<!-- sp-factory:claim worker=<label> policy=<sha> -->`.
-- **Resume or revision:** re-read it first. It must be open, still carry
-  `awaiting-plan-approval`, and not carry `needs-human`. Then remove
-  `awaiting-plan-approval`, swap `ai-worker:` if the worker changed
-  (remove the old one, add `ai-worker:<label>`), and post a `claim`
-  comment.
+- **Resume or revision:** re-read it first. It must be open, still have
+  an open gate, and not carry `needs-human`. Then remove
+  `awaiting-plan-approval` if it carries it, swap `ai-worker:` if the
+  worker changed (remove the old one, add `ai-worker:<label>`), and post
+  a `claim` comment. That comment closes the gate, so the next run does
+  not dispatch it again.
 - **A claim that fails partway:** restore the labels this claim changed,
   report it, and do not dispatch.
 - **`--dry-run`:** stop here for this item and record what would have
@@ -261,9 +272,10 @@ The message is exactly:
 
 If the dispatch fails after the claim, undo the claim: restore the labels
 as they were before it (a new issue loses `ai-in-progress` and
-`ai-worker:<label>`; a resume or revision gets `awaiting-plan-approval`
-and its previous `ai-worker:` back). Post a `needs-human` comment, with
-the reason and the hand-back sentence
+`ai-worker:<label>`; a resume or revision gets back
+`awaiting-plan-approval` if it carried it, and its previous `ai-worker:`).
+Delete the `claim` comment the claim posted, so the gate is open again.
+Post a `needs-human` comment, with the reason and the hand-back sentence
 ([protocol.md](protocol.md#hand-back)), only if the undo itself fails. The
 slot stays free.
 
@@ -290,9 +302,8 @@ next run's report covers it.
 
 With `--dry-run`, the same report in "would" form.
 
-**Stale claims:** from the claimed issues of Step 4, those without
-`awaiting-plan-approval` (and, by the search, without `needs-human`) that
-have:
+**Stale claims:** from the claimed issues of Step 4, those without an
+open gate (and, by the search, without `needs-human`) that have:
 - no open PR from `factory/<n>-*`: list the branches with
   `gh api "repos/<owner>/<repo>/git/matching-refs/heads/factory/<n>-"`,
   then `gh pr list --repo <owner>/<repo> --head <branch> --state open --json url`

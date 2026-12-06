@@ -282,7 +282,7 @@ for m in "<!-- sp-factory:claim worker=<label> policy=<sha> -->" "<!-- sp-factor
          "<!-- sp-factory:decomposition -->" "<!-- sp-factory:children -->" \
          "<!-- sp-factory:pr-ready pr=<url> head=<sha> -->" "<!-- sp-factory:needs-human -->" "<!-- sp-factory:status -->"; do
     require_text "$F" "$m"; done
-for s in "## Labels" "## Branches" "## Markers" "## Approval validity" "## Human feedback" "## Decomposition" "## Final lines" "## Hand back"; do
+for s in "## Labels" "## Branches" "## Markers" "## Open gate" "## Approval validity" "## Human feedback" "## Decomposition" "## Final lines" "## Hand back"; do
     require_text "$F" "$s"; done
 for f in "PR <url>, head <sha>, checks <state>" "Plan posted <comment-url>, branch <branch>@<sha>, awaiting approval" \
          "Decomposition posted <comment-url>, awaiting approval" "Children created: <urls>" "Needs human: <issue-url> — <reason>"; do
@@ -372,8 +372,9 @@ for t in "placement.never" "whenNoWorker" "--dry-run" "-label:ai-in-progress -la
          "canonicalKey" "t3_thread_launch" "workspaceStrategy" "delegatedFrom" "titleContains: \"factory: \"" "t3_project_clone" "t3_project_create" \
          "maxPerRepo" "Factory status" "Stale claims" "Stuck watches" "undo the claim" "dispatched at most once per run" \
          "superpowers:sp-issue" "## Adapter: T3" "no dispatch adapter for this harness" "protocol.md" \
-         "../sp-worker-check/SKILL.md#preflight" "blocked by #"; do
+         "../sp-worker-check/SKILL.md#preflight" "blocked by #" "protocol.md#open-gate" "1. **Resume:** an open gate"; do
     require_text "$F" "$t"; done
+require_text "skills/sp-factory/protocol.md" "removing \`awaiting-plan-approval\` too is fine"
 
 # --- sp-worker-check ---
 F="skills/sp-worker-check/SKILL.md"

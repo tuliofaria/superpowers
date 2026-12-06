@@ -887,3 +887,22 @@ These refine the components above. Where they differ, the amendment wins.
 - **Claim** removes any stale `ai-worker:*` label. A policy without
   `limits` or `models.spec`, or without exactly one `foreman: true`
   worker, stops the foreman.
+
+## Amendment: open gate by markers (2026-12-06)
+
+In the first live runs, Tulio approved plans by swapping
+`awaiting-plan-approval` for `plan-approved` in one edit. The foreman
+required both labels, so three approved plans (motobay#382, motobay#384,
+pipes-bot#107) were never resumed.
+
+The foreman now decides whether a gate is waiting from markers, not
+labels (protocol.md, "Open gate"). A gate is open when the latest `plan` or
+`decomposition` comment without `gate=skip` is newer than the latest
+`claim`, and the work has not moved since: the branch head is still the
+plan's `sha`, or no `children` comment follows the decomposition. A live
+run for the issue blocks resume and revision.
+
+The second condition and the live-run check cover runs Tulio continued in
+their own thread after approving (pipes-bot#103, motobay#371). Their gate
+comment is newer than the claim, but the work moved on, so they are not
+resumed again. `awaiting-plan-approval` stays as a signal for humans.
