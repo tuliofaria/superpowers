@@ -451,6 +451,13 @@ for t in "5. One foreman at a time." "another foreman run is live" "\`factory: f
          "a real run needs a foreman thread" "possibly stuck" "single-run check incomplete" "| 2. Single run |" "\`currentThreadId\`: it must be in the list"; do
     require_text "skills/sp-factory/SKILL.md" "$t"; done
 forbid_text "skills/sp-factory/SKILL.md" "There is no lock."
+# overlap hold
+for t in "**Overlap hold (backlog only):**" "clearly ask for the same change" "When unsure, do not hold." \
+         "\`factory: independent of #<x>\`" "waiting: overlaps #<x>" "with or without \`needs-human\`" \
+         "first line is exactly" "\`#12\` is not \`#123\`" "overlap check incomplete" "if a read fails" "issues?labels=ai-in-progress&state=open&per_page=100"; do
+    require_text "skills/sp-factory/SKILL.md" "$t"; done
+require_order "skills/sp-factory/SKILL.md" "**Overlap hold (backlog only):**" "- **Candidates:**"
+require_text "README.md" "factory: independent of #<x>"
 
 # --- sp-worker-check ---
 F="skills/sp-worker-check/SKILL.md"

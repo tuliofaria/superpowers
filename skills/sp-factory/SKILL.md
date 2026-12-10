@@ -203,6 +203,19 @@ Three queues, in priority order:
 
    Exactly 1000 results means the search cap was hit. Say so in the report.
 
+   For the overlap hold of Step 5, also read, for each repo with a
+   backlog item, every open issue the factory is working on there,
+   with or without `needs-human`. Read every page; drop entries that
+   carry a `pull_request` key:
+
+   ```bash
+   gh api --paginate \
+     "repos/<owner>/<repo>/issues?labels=ai-in-progress&state=open&per_page=100"
+   ```
+
+   If this lookup fails for a repo, its backlog items are "waiting:
+   overlap check incomplete".
+
 Read `.superpowers.json` once per repo per run, for every repo with an item
 in any queue:
 `gh api repos/<owner>/<repo>/contents/.superpowers.json --jq .content | base64 -d`.
@@ -216,6 +229,31 @@ resume and the revision queue is a resume: resume wins over revision.
 
 For each item, in queue order:
 
+- **Overlap hold (backlog only):** two issues that clearly ask for the
+  same change must not run side by side. Each would start from a default
+  branch without the other's work, and both PRs would make the change.
+  - Compare the item with the open `ai-in-progress` issues of the same
+    repo (Step 4) and with the backlog items of the same repo that come
+    before it in this run, whatever happened to them. Read titles and
+    bodies:
+    `gh issue view <n> --repo <owner>/<repo> --json title,body,comments`.
+  - Hold the item when both clearly ask for the same change, even in
+    different apps or places of the repo: for example, titles that differ
+    only in the app name. Different requests on the same screen or feature
+    are not an overlap. When unsure, do not hold. That rule is only for
+    issues that were read: if a read fails, the item is "waiting: overlap
+    check incomplete".
+  - Release: a comment on the item whose first line is exactly
+    `factory: independent of #<x>` turns the hold against #<x> off, and
+    only against #<x>: `#12` is not `#123`. Any author counts: the `gh`
+    account is shared with your human partner.
+  - A held item is "waiting: overlaps #<x>". Leave it untouched: no
+    label, no comment. The hold ends once #<x> is closed or no longer
+    carries `ai-in-progress`; a later run then places the item. Only when
+    #<x>'s PR was merged does the item's worker start from a default
+    branch that has #<x>'s change. A hand-back puts #<x> back in the
+    backlog, and the comparison with earlier backlog items holds the item
+    again, since #<x> is older.
 - **Candidates:** the workers of Step 3 (never one in `placement.never`)
   whose `tags` include every tag in the repo's
   `requires`, with a free slot, and with fewer than `limits.maxPerRepo`
@@ -235,7 +273,7 @@ For each item, in queue order:
   are candidates.
 - **None, or the fleet is at `limits.maxParallel`:** the item is
   "waiting". Leave it untouched and report why (no worker with the tags,
-  no free slot, repo at `maxPerRepo`, fleet full).
+  no free slot, repo at `maxPerRepo`, fleet full, overlaps #<x>).
 
 ### 6. Project on the worker
 
