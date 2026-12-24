@@ -183,9 +183,11 @@ Four queues, in priority order:
      the latest `claim` comment: the watch has ended. A PR still under
      watch is not dispatched; its own watch checks for a conflict before
      it stops ([pr-watch.md](../finishing-a-development-branch/pr-watch.md#in-a-factory-run)).
-   - **Budget:** fewer than `limits.maxRebases` `claim` comments created
-     after the PR's `createdAt`. Every rebase dispatch posts one, so a
-     run that dies silently still uses up the budget. At the budget, the
+   - **Budget:** fewer than `limits.maxRebases` rebase claims for this
+     PR: `claim` comments whose marker carries `rebase=<this PR's url>`.
+     Every rebase dispatch posts one, so a run that dies silently still
+     uses up the budget. Other claims (a hand-back, a resume, a revision)
+     carry no `rebase=` and do not count. At the budget, the
      item is not dispatched. Stop for a human instead: post a
      `needs-human` comment with "The PR <url> conflicts with
      `<default-branch>` and the rebase budget (<N>) is spent." and the
@@ -336,7 +338,9 @@ Find the repo's project on the chosen worker:
 - **Rebase:** re-read the issue and the PR first. The issue must be
   open, carry `ai-in-progress` and not `needs-human`; the PR must still
   be open and `CONFLICTING`. Then swap `ai-worker:` if the worker
-  changed, and post a `claim` comment. It counts toward the budget.
+  changed, and post a rebase claim: a `claim` comment whose marker is
+  `<!-- sp-factory:claim worker=<label> policy=<sha> rebase=<pr-url> -->`.
+  It counts toward the budget.
 - **Resume or revision:** re-read it first. It must be open, still have
   an open gate, and not carry `needs-human`. Then remove
   `awaiting-plan-approval` if it carries it, swap `ai-worker:` if the

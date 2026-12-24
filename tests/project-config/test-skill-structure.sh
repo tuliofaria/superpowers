@@ -479,6 +479,10 @@ require_text "README.md" "records a \`nudge\` comment"
 # rebase a conflicting factory PR
 require_text "skills/sp-factory/protocol.md" "<!-- sp-factory:rebase pr=<url> from=<old-head> to=<new-head> onto=<base-sha> -->"
 require_text "skills/sp-factory/protocol.md" "git push --force-with-lease=<branch>:<old-head> origin HEAD:<branch>"
+require_text "skills/sp-factory/protocol.md" "<!-- sp-factory:claim worker=<label> policy=<sha> rebase=<pr-url> -->"
+require_text "skills/sp-factory/SKILL.md" "<!-- sp-factory:claim worker=<label> policy=<sha> rebase=<pr-url> -->"
+require_text "skills/sp-factory/SKILL.md" "carry no \`rebase=\` and do not count"
+forbid_text "skills/sp-factory/SKILL.md" "\`claim\` comments created"
 for t in "## rebase" "| **rebase**, then **watch** |" "stage=<new|revise|resume|rebase>" "git rebase origin/<default-branch>" \
          "git rebase --abort" "a migration file conflicts" "fix: adapt to <default-branch> after rebase" \
          "the branch moved during the rebase" "limits.maxRebases" "lease push"; do

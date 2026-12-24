@@ -41,7 +41,7 @@ Every comment the factory writes starts with a marker, so the factory can tell i
 
 | Marker | Comment |
 |---|---|
-| `<!-- sp-factory:claim worker=<label> policy=<sha> -->` | "Claimed by `<label>`." |
+| `<!-- sp-factory:claim worker=<label> policy=<sha> -->`, or `<!-- sp-factory:claim worker=<label> policy=<sha> rebase=<pr-url> -->` for a rebase dispatch | "Claimed by `<label>`." A claim with `rebase=` counts toward that PR's rebase budget; no other claim does. |
 | `<!-- sp-factory:plan sha=<branch-head-sha> -->`, or `<!-- sp-factory:plan sha=<branch-head-sha> gate=skip -->` under a taken gate skip | The plan, with **Assumptions** and **Needs attention** sections and a link to the branch. If it exceeds GitHub's comment limit, a summary with links to the spec and plan files at that SHA. |
 | `<!-- sp-factory:decomposition -->`, or `<!-- sp-factory:decomposition gate=skip -->` under a taken gate skip | One line per child: repo, scope, order. For an intake parent or one carrying copied `## Decisions`, each line lists the decisions that concern that child, as changed by any feedback the revision accepted. Plus **Assumptions** and **Needs attention**. |
 | `<!-- sp-factory:children -->` | Links to the created child issues. |
