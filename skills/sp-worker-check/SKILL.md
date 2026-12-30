@@ -79,13 +79,15 @@ its Preflight reason and gets no full check.
 |---|---|
 | `claude --version` and `claude auth status` | The version prints and the status shows `loggedIn: true`. |
 | `codex login status` | It reports a logged-in account. |
+| `codex sandbox -- true` | Exits 0. On Ubuntu, a `bwrap` error here usually means AppArmor blocks user namespaces; the fix is in the policy repo's `docs/workers.md`. |
 | `gh auth status` | Logged in, with scopes `repo` and `read:org`. |
 | `node -v`, `pnpm -v` | Both print a version. |
 | Fork version | The `superpowers@*` entry in `~/.claude/plugins/installed_plugins.json` has the same version on every worker. A mismatch is FAIL on every worker, with each worker's version listed. |
 | `xcodebuild -version` | Prints a version. Only on workers whose `tags` include `ios`. |
 
 `--version` alone does not prove a login. Always run the status command
-too.
+too. A login does not prove that Codex can run commands: only the sandbox
+check does.
 
 ## Foreman host
 
