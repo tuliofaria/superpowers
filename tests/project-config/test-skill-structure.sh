@@ -505,6 +505,7 @@ require_text "README.md" "--force-with-lease"
 F="skills/sp-worker-check/SKILL.md"
 require_file "$F"
 require_text "$F" "name: sp-worker-check"
+require_text "$F" "\`codex sandbox -- true\`"
 require_text "$F" "disable-model-invocation: true"
 for t in "## Preflight" "## Full check" "## Foreman host" "## Guided link" "## Adapter: T3" "--preflight" \
          "constraints" "claude auth status" "loggedIn" "codex login status" "gh auth status" "read:org" \
